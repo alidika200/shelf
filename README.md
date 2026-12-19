@@ -71,7 +71,7 @@ If a port is already in use, set `WEB_PORT`, `API_PORT` or `POSTGRES_PORT`, for 
 | Volunteer | `volunteer@example.com` | `volunteer-password-123` |
 | User      | `demo@example.com`      | `demo-password-123`      |
 
-The demo user owns 14 of the seeded books, so you can see the difference between your own books and other people's straight away. These passwords are defaults for local use; the hosted app uses different ones set in its environment.
+The demo user owns 12 of the seeded books, so you can see the difference between your own books and other people's straight away. These passwords are defaults for local use; the hosted app uses different ones set in its environment.
 
 Use `docker compose down` to stop the stack and keep its data. Running `docker compose down --volumes` also deletes the local database, including your changes.
 
