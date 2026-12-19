@@ -25,7 +25,9 @@ model User {
 
   sessions   Session[]
   books      Book[]
-  favourites Favourite[]
+  favourites    Favourite[]
+  reviews       Review[]
+  reviewReplies ReviewReply[]
 
   @@map("users")
 }
@@ -71,6 +73,7 @@ model Book {
   authors    BookAuthor[]
   genres     BookGenre[]
   favourites Favourite[]
+  reviews    Review[]
 
   @@index([createdAt(sort: Desc), id])
   @@index([title, id])
@@ -141,4 +144,41 @@ model Favourite {
   @@id([userId, bookId])
   @@index([bookId])
   @@map("favourites")
+}
+
+/// One user's rating of a book, with optional text. The unique pair means a
+/// user has at most one review per book; submitting again replaces it.
+model Review {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  bookId    String   @map("book_id") @db.Uuid
+  /// 1 to 5. Also enforced by a CHECK constraint added by hand in the migration.
+  rating    Int      @db.SmallInt
+  body      String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book    Book          @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  replies ReviewReply[]
+
+  @@unique([userId, bookId])
+  @@index([bookId, updatedAt(sort: Desc)])
+  @@map("reviews")
+}
+
+/// A reply to a review, which makes each review a short thread. Replies hang
+/// off the review only, so threads are one level deep by construction.
+model ReviewReply {
+  id        String   @id @default(uuid()) @db.Uuid
+  reviewId  String   @map("review_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  review Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId, createdAt])
+  @@map("review_replies")
 }

@@ -33,6 +33,32 @@ export interface BookPermissions {
   canDelete: boolean;
 }
 
+export interface ReviewReply {
+  id: string;
+  body: string;
+  author: { id: string; name: string };
+  /** ISO 8601, UTC. */
+  createdAt: string;
+  /** Computed for the viewer: the author and admins may delete. */
+  permissions: { canDelete: boolean };
+}
+
+export interface Review {
+  id: string;
+  /** Whole number from 1 to 5. */
+  rating: number;
+  body: string | null;
+  author: { id: string; name: string };
+  /** ISO 8601, UTC. */
+  createdAt: string;
+  /** ISO 8601, UTC. Changes when the author replaces their review. */
+  updatedAt: string;
+  /** Computed for the viewer: the author and admins may delete. */
+  permissions: { canDelete: boolean };
+  /** The thread under this review, oldest first. */
+  replies: ReviewReply[];
+}
+
 export interface Book {
   id: string;
   title: string;
@@ -51,6 +77,11 @@ export interface Book {
   permissions: BookPermissions;
   /** Whether the signed-in viewer has favourited this book. Always false for guests. */
   isFavourite: boolean;
+  /** Mean of all ratings to one decimal place, or null when there are no reviews. */
+  averageRating: number | null;
+  reviewCount: number;
+  /** The signed-in viewer's own review of this book, if they wrote one. */
+  myReview: Review | null;
 }
 
 export interface Page<T> {

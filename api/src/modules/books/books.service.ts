@@ -13,6 +13,13 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { decodeCursor, encodeCursor } from '../../lib/cursor.js';
 import { forbidden, notFound, unauthenticated, validationError } from '../../lib/errors.js';
 import { emptyToNull, nameKey, normaliseName, toPrefixTsQuery } from '../../lib/text.js';
+import {
+  getRatingStats,
+  NO_RATINGS,
+  reviewInclude,
+  toReview,
+  type RatingStats,
+} from '../reviews/reviews.service.js';
 
 type ParsedBookInput = z.output<typeof bookInputSchema>;
 
@@ -30,6 +37,8 @@ function bookInclude(viewer: User | undefined) {
     genres: { include: { genre: true } },
     createdBy: { select: { id: true, name: true } },
     favourites: { where: { userId: viewer?.id ?? NOBODY }, select: { userId: true } },
+    // Same narrowing: at most the viewer's own review of this book.
+    reviews: { where: { userId: viewer?.id ?? NOBODY }, include: reviewInclude },
   } satisfies Prisma.BookInclude;
 }
 
@@ -45,7 +54,12 @@ export function canManageBook(viewer: User | undefined, createdById: string): bo
   return viewer.role === 'ADMIN' || viewer.id === createdById;
 }
 
-function toBook(record: BookRecord, viewer: User | undefined): Book {
+function toBook(
+  record: BookRecord,
+  viewer: User | undefined,
+  stats: RatingStats = NO_RATINGS,
+): Book {
+  const myReview = record.reviews[0];
   const canManage = canManageBook(viewer, record.createdById);
   return {
     id: record.id,
@@ -62,6 +76,9 @@ function toBook(record: BookRecord, viewer: User | undefined): Book {
     updatedAt: record.updatedAt.toISOString(),
     permissions: { canEdit: canManage, canDelete: canManage },
     isFavourite: record.favourites.length > 0,
+    averageRating: stats.averageRating,
+    reviewCount: stats.reviewCount,
+    myReview: myReview ? toReview(myReview, viewer) : null,
   };
 }
 
@@ -92,6 +109,14 @@ function orderBySql(sort: BookSort, tsQuery: Prisma.Sql | null): Prisma.Sql {
       return Prisma.sql`lower(b.title) ASC, b.id ASC`;
     case 'year':
       return Prisma.sql`b.published_year DESC NULLS LAST, b.id ASC`;
+    case 'rating':
+      // Best average first, more reviews breaking ties, unreviewed books last.
+      // Correlated subqueries are fine for a few hundred books; a large
+      // catalogue would sort on stored aggregates instead.
+      return Prisma.sql`
+        (SELECT avg(r.rating) FROM reviews r WHERE r.book_id = b.id) DESC NULLS LAST,
+        (SELECT count(*) FROM reviews r WHERE r.book_id = b.id) DESC,
+        b.id ASC`;
     case 'newest':
       return Prisma.sql`b.created_at DESC, b.id ASC`;
   }
@@ -159,11 +184,12 @@ export async function listBooks(
     where: { id: { in: pageIds } },
     include: bookInclude(viewer),
   });
+  const stats = await getRatingStats(pageIds);
   // `IN (...)` returns rows in no particular order; restore the ranked order.
   const byId = new Map(records.map((record) => [record.id, record]));
   const items = pageIds.flatMap((id) => {
     const record = byId.get(id);
-    return record ? [toBook(record, viewer)] : [];
+    return record ? [toBook(record, viewer, stats.get(id))] : [];
   });
 
   return {
@@ -176,7 +202,7 @@ export async function listBooks(
 export async function getBook(id: string, viewer: User | undefined): Promise<Book> {
   const record = await prisma.book.findUnique({ where: { id }, include: bookInclude(viewer) });
   if (!record) throw notFound('Book');
-  return toBook(record, viewer);
+  return toBook(record, viewer, (await getRatingStats([record.id])).get(record.id));
 }
 
 // ---------------------------------------------------------------------------
@@ -262,7 +288,7 @@ export async function createBook(input: ParsedBookInput, viewer: User): Promise<
       include: bookInclude(viewer),
     });
   });
-  return toBook(record, viewer);
+  return toBook(record, viewer, (await getRatingStats([record.id])).get(record.id));
 }
 
 /** Loads the book's owner and enforces the edit/delete rule, inside the caller's transaction. */
@@ -289,7 +315,7 @@ export async function updateBook(id: string, input: ParsedBookInput, viewer: Use
       include: bookInclude(viewer),
     });
   });
-  return toBook(record, viewer);
+  return toBook(record, viewer, (await getRatingStats([record.id])).get(record.id));
 }
 
 export async function deleteBook(id: string, viewer: User): Promise<void> {

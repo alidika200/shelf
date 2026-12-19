@@ -20,11 +20,14 @@ export const LIMITS = {
   authorsPerBook: { min: 1, max: 10 },
   genresPerBook: { min: 1, max: 5 },
   searchQuery: { max: 100 },
+  rating: { min: 1, max: 5 },
+  reviewBody: { max: 2000 },
+  replyBody: { max: 1000 },
   pageSize: { min: 1, max: 60, default: 24 },
   authorSuggestions: { min: 1, max: 50, default: 10 },
 } as const;
 
-export const BOOK_SORTS = ['relevance', 'newest', 'title', 'year'] as const;
+export const BOOK_SORTS = ['relevance', 'newest', 'title', 'year', 'rating'] as const;
 export type BookSort = (typeof BOOK_SORTS)[number];
 
 const email = z
@@ -155,6 +158,34 @@ export const bookListQuerySchema = z.strictObject({
   cursor: z.string().min(1).max(200).optional(),
 });
 
+export const reviewInputSchema = z.strictObject({
+  rating: z
+    .number('Choose a rating')
+    .int('Rating must be a whole number')
+    .min(LIMITS.rating.min, `Rating must be between ${LIMITS.rating.min} and ${LIMITS.rating.max}`)
+    .max(LIMITS.rating.max, `Rating must be between ${LIMITS.rating.min} and ${LIMITS.rating.max}`),
+  // Optional: a rating on its own is a valid review. An empty string is stored as none.
+  body: z
+    .string()
+    .trim()
+    .max(LIMITS.reviewBody.max, `Review must be at most ${LIMITS.reviewBody.max} characters`)
+    .nullish(),
+});
+
+export const replyInputSchema = z.strictObject({
+  body: z
+    .string()
+    .trim()
+    .min(1, 'Write a reply first')
+    .max(LIMITS.replyBody.max, `Reply must be at most ${LIMITS.replyBody.max} characters`),
+});
+
+/** Query string of `GET /api/books/:id/reviews`. */
+export const reviewListQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+  cursor: z.string().min(1).max(200).optional(),
+});
+
 /** Query string of `GET /api/authors`. */
 export const authorListQuerySchema = z.strictObject({
   q: z.string().trim().max(LIMITS.authorName.max).optional(),
@@ -170,6 +201,8 @@ export const authorListQuerySchema = z.strictObject({
 export type RegisterInput = z.input<typeof registerSchema>;
 export type LoginInput = z.input<typeof loginSchema>;
 export type BookInput = z.input<typeof bookInputSchema>;
+export type ReviewInput = z.input<typeof reviewInputSchema>;
+export type ReplyInput = z.input<typeof replyInputSchema>;
 
 /** What the server works with after parsing. */
 export type BookListQuery = z.output<typeof bookListQuerySchema>;

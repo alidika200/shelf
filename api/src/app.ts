@@ -10,6 +10,7 @@ import { noStore, verifyOrigin } from './middleware/security.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { booksRouter } from './modules/books/books.routes.js';
 import { authorsRouter, genresRouter } from './modules/catalog/catalog.routes.js';
+import { reviewsRouter } from './modules/reviews/reviews.routes.js';
 
 /**
  * Builds the Express application without starting a listener, so tests can
@@ -37,6 +38,7 @@ export function createApp(): Express {
   app.use('/api', noStore, verifyOrigin, express.json({ limit: '100kb' }), authenticate);
 
   app.use('/api/auth', authRouter);
+  app.use('/api/books/:id/reviews', reviewsRouter);
   app.use('/api/books', booksRouter);
   app.use('/api/genres', genresRouter);
   app.use('/api/authors', authorsRouter);
