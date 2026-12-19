@@ -1,0 +1,87 @@
+/* A working page, not a poster: deep green instead of the landing page's cream. */
+.reader-band {
+  background: var(--deep);
+  color: #fdfcf8;
+  padding-block: clamp(26px, 3.4vw, 44px);
+}
+.reader-band .loading {
+  color: inherit;
+  padding: 60px 0;
+}
+.reader-band h1 {
+  color: inherit;
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.reader-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 640px;
+  margin-block: 20px 18px;
+  padding: 6px 6px 6px 18px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+}
+.reader-search:focus-within {
+  outline: 3px solid #f2a65e;
+  outline-offset: 3px;
+}
+.reader-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 1rem;
+}
+.reader-search .button {
+  background: var(--green);
+  color: #fff;
+  min-height: 42px;
+}
+.reader-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.reader-shortcuts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #ffffff3d;
+  border-radius: 999px;
+  font-size: 0.94rem;
+  font-weight: 500;
+  transition: background-color 0.16s;
+}
+.reader-shortcuts a:hover {
+  background: #ffffff1f;
+}
+.reader-shortcuts a:focus-visible {
+  outline-color: #f2a65e;
+}
+.reader-shortcuts .reader-queue {
+  border-color: transparent;
+  background: #f7dfc6;
+  color: #6c3c1b;
+}
+.reader-shortcuts .reader-queue:hover {
+  background: #fbe9d7;
+}
+@media (max-width: 540px) {
+  .reader-shortcuts {
+    gap: 8px;
+  }
+  .reader-shortcuts a {
+    padding: 0 12px;
+    font-size: 0.86rem;
+  }
+  .reader-shortcuts svg {
+    display: none;
+  }
+}
