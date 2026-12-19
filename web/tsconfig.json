@@ -8,5 +8,5 @@
     "types": ["vite/client"],
     "noEmit": true
   },
-  "include": ["src", "tests", "e2e", "playwright.config.ts", "vite.config.ts", "vercel.ts"]
+  "include": ["src", "tests", "e2e", "playwright.config.ts", "vite.config.ts"]
 }
