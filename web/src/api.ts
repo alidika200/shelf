@@ -5,6 +5,9 @@ import type {
   Author,
   Book,
   BookInput,
+  BookCollectionsResponse,
+  Collection,
+  CollectionWithCount,
   FavouriteResponse,
   GenreWithCount,
   ListResponse,
@@ -102,6 +105,20 @@ export const api = {
       `books/${encodeURIComponent(id)}/shelf`,
       shelf ? { method: 'PUT', body: JSON.stringify({ shelf }) } : { method: 'DELETE' },
     ),
+  createCollection: (name: string) =>
+    request<Collection>('collections', { method: 'POST', body: JSON.stringify({ name }) }),
+  renameCollection: (id: string, name: string) =>
+    request<Collection>(`collections/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ name }),
+    }),
+  deleteCollection: (id: string) =>
+    request<void>(`collections/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  setBookCollections: (id: string, collectionIds: string[]) =>
+    request<BookCollectionsResponse>(`books/${encodeURIComponent(id)}/collections`, {
+      method: 'PUT',
+      body: JSON.stringify({ collectionIds }),
+    }),
   reviews: (bookId: string, cursor: string | null, signal: AbortSignal) => {
     const query = cursor ? '?' + new URLSearchParams({ cursor }) : '';
     return request<Page<Review>>(reviewPath(bookId) + query, { signal });
@@ -179,6 +196,14 @@ export const shelfCounts = (viewer: string) =>
   queryOptions({
     queryKey: ['books', 'shelves', viewer],
     queryFn: ({ signal }) => request<ShelfCounts>('shelves', { signal }),
+  });
+
+// Updating a book or signing out also refreshes or removes private collection data.
+export const collections = (viewer: string) =>
+  queryOptions({
+    queryKey: ['books', 'collections', viewer],
+    queryFn: async ({ signal }) =>
+      (await request<ListResponse<CollectionWithCount>>('collections', { signal })).items,
   });
 
 export function createQueryClient() {

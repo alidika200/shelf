@@ -31,8 +31,7 @@ function DeleteBook({
     onSuccess: () => {
       navigate(returnTo, { replace: true });
       client.removeQueries({ queryKey: ['books', 'detail'] });
-      void client.invalidateQueries({ queryKey: ['books', 'catalog'] });
-      void client.invalidateQueries({ queryKey: ['books', 'shelves'] });
+      void client.invalidateQueries({ queryKey: ['books'] });
       void client.invalidateQueries({ queryKey: ['genres'] });
     },
   });
@@ -152,7 +151,7 @@ export default function BookDetails() {
                     ? 'Update the details and submit again.'
                     : 'Your suggestion will appear in the library once it is approved.'}{' '}
                   <Link className="text-link" to="/library?mine=true">
-                    View my books
+                    View my suggestions
                   </Link>
                 </p>
               )}
@@ -206,6 +205,6 @@ export default function BookDetails() {
 
 function backLinkLabel(url: string) {
   if (url.startsWith('/review-queue')) return 'Back to review queue';
-  if (url.startsWith('/shelves')) return 'Back to my shelves';
+  if (url.startsWith('/my-books') || url.startsWith('/shelves')) return 'Back to my books';
   return url === '/' ? 'Back to home' : 'Back to library';
 }

@@ -110,24 +110,17 @@ export function Header() {
             <>
               <Link
                 className="nav-link"
-                aria-current={location.pathname === '/shelves' ? 'page' : undefined}
-                to="/shelves"
+                aria-current={location.pathname === '/my-books' ? 'page' : undefined}
+                to="/my-books"
               >
-                My shelves
+                My books
               </Link>
               <Link
                 className="nav-link contributions-link"
                 aria-current={mine && !favourites ? 'page' : undefined}
                 to="/library?mine=true"
               >
-                My books
-              </Link>
-              <Link
-                className="nav-link"
-                aria-current={favourites ? 'page' : undefined}
-                to="/library?favourites=true"
-              >
-                Favourites
+                My suggestions
               </Link>
               {showQueue && (
                 <Link
@@ -171,9 +164,8 @@ export function Header() {
                   <div className="popover user-menu">
                     <strong>{user.name}</strong>
                     <small>{roleLabels[user.role]}</small>
-                    <Link to="/shelves">My shelves</Link>
-                    <Link to="/library?mine=true">My books</Link>
-                    <Link to="/library?favourites=true">Favourites</Link>
+                    <Link to="/my-books">My books</Link>
+                    <Link to="/library?mine=true">My suggestions</Link>
                     {showQueue && <Link to="/review-queue">Review queue</Link>}
                     {user.role === 'ADMIN' && <Link to="/people">People</Link>}
                     <button disabled={logout.isPending} onClick={() => logout.mutate()}>

@@ -24,7 +24,7 @@ export function SimilarBooks({ title, viewerId }: { title: string; viewerId: str
   return (
     <section className="similar-books" aria-labelledby="matches-heading">
       <h2 id="matches-heading">Is it one of these?</h2>
-      <p className="muted">Add a match to your shelf, or keep going if this is a different book.</p>
+      <p className="muted">Save a match to My books, or keep going if this is a different book.</p>
       <ul>
         {matches.data.items.map((book) => (
           <li key={book.id}>

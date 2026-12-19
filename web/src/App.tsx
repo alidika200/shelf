@@ -9,8 +9,14 @@ const AuthPage = lazy(() => import('./AuthPage'));
 const BookDetails = lazy(() => import('./books/BookDetails'));
 const BookEditor = lazy(() => import('./books/BookEditor'));
 const ReviewQueue = lazy(() => import('./books/ReviewQueue'));
-const Shelves = lazy(() => import('./Shelves'));
+const MyBooks = lazy(() => import('./MyBooks'));
 const People = lazy(() => import('./People'));
+
+function LegacyShelves() {
+  const { search } = useLocation();
+  const tab = new URLSearchParams(search).get('shelf');
+  return <Navigate replace to={tab ? `/my-books?tab=${encodeURIComponent(tab)}` : '/my-books'} />;
+}
 
 function Index() {
   // Previously the library lived at /. Keep bookmarked searches and personal lists working.
@@ -62,7 +68,8 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, Component: Index },
       { path: 'library', Component: Catalog },
-      { path: 'shelves', Component: Shelves },
+      { path: 'shelves', Component: LegacyShelves },
+      { path: 'my-books', Component: MyBooks },
       { path: 'people', Component: People },
       { path: 'login', element: <AuthPage mode="login" /> },
       { path: 'register', element: <AuthPage mode="register" /> },

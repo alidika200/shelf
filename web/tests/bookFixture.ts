@@ -18,4 +18,5 @@ export const bookFixture = {
   reviewCount: 0,
   myReview: null,
   myShelf: null,
+  myCollections: [],
 };

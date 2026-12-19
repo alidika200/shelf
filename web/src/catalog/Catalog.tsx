@@ -101,7 +101,11 @@ export function Catalog() {
   const viewer = useQuery(session);
   const user = viewer.data;
   const personal = filters.mine || filters.favourites;
-  const title = filters.favourites ? 'My favourites' : filters.mine ? 'My books' : 'All books';
+  const title = filters.favourites
+    ? 'My favourites'
+    : filters.mine
+      ? 'My suggestions'
+      : 'All books';
   const favouritesOnly =
     filters.favourites &&
     !filters.mine &&
