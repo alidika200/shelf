@@ -70,7 +70,7 @@ const listCalls = () =>
 const cards = () => screen.queryAllByRole('link', { name: /^Book \d+/ });
 const status = () => screen.getByRole('status');
 
-function openCatalog(path = '/') {
+function openCatalog(path = '/library') {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const client = createQueryClient();
   client.setQueryData(['session'], null);
@@ -105,7 +105,7 @@ afterEach(() => {
 });
 
 it('loads the next page with the previous cursor and the same filters when the end is near', async () => {
-  openCatalog('/?q=book&sort=title');
+  openCatalog('/library?q=book&sort=title');
   await waitFor(() => expect(cards()).toHaveLength(SIZE));
   expect(status()).toHaveTextContent('Showing 24 of 283 books');
   expect(listCalls()).toHaveLength(1);
@@ -163,7 +163,7 @@ it('stops at the last page and says so', async () => {
 
 it('keeps the empty state and offers nothing to load when no books match', async () => {
   total = 0;
-  openCatalog('/?q=nothing');
+  openCatalog('/library?q=nothing');
   expect(await screen.findByRole('heading', { name: 'No books found' })).toBeVisible();
   expect(status()).toBeEmptyDOMElement();
   expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
@@ -172,7 +172,7 @@ it('keeps the empty state and offers nothing to load when no books match', async
 });
 
 it('starts again from the first page when a filter changes', async () => {
-  const { interact } = openCatalog('/?q=book');
+  const { interact } = openCatalog('/library?q=book');
   await waitFor(() => expect(cards()).toHaveLength(SIZE));
   reachEnd();
   await waitFor(() => expect(cards()).toHaveLength(2 * SIZE));

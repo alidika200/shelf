@@ -1,20 +1,27 @@
-import { QueryClient, queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, QueryClient, queryOptions } from '@tanstack/react-query';
 import type {
   ApiError,
+  AssignableRole,
   Author,
   Book,
   BookInput,
   FavouriteResponse,
   GenreWithCount,
+  ListResponse,
+  ManagedUser,
   Page,
   User,
   LoginInput,
+  RecommendationsResponse,
   RegisterInput,
   RejectBookInput,
   ReplyInput,
   Review,
   ReviewInput,
   ReviewReply,
+  ShelfCounts,
+  ShelfResponse,
+  ShelfStatus,
 } from '@book-library/shared';
 
 export class RequestError extends Error {
@@ -53,11 +60,24 @@ export const api = {
   register: (input: RegisterInput) =>
     request<{ user: User }>('auth/register', { method: 'POST', body: JSON.stringify(input) }),
   logout: () => request<void>('auth/logout', { method: 'POST' }),
+  users: (term: string, cursor: string | null, signal: AbortSignal) => {
+    const params = new URLSearchParams();
+    if (term) params.set('q', term);
+    if (cursor) params.set('cursor', cursor);
+    return request<Page<ManagedUser>>(params.size ? `users?${params}` : 'users', { signal });
+  },
+  changeRole: (id: string, role: AssignableRole) =>
+    request<ManagedUser>(`users/${encodeURIComponent(id)}/role`, {
+      method: 'PUT',
+      body: JSON.stringify({ role }),
+    }),
   books: (filters: string, cursor: string | null, signal: AbortSignal) => {
     const params = new URLSearchParams(filters);
     if (cursor) params.set('cursor', cursor);
-    return request<Page<Book>>(`books?${params}`, { signal });
+    return request<Page<Book>>(params.size ? `books?${params}` : 'books', { signal });
   },
+  similar: (title: string, signal: AbortSignal) =>
+    request<ListResponse<Book>>(`books/similar?${new URLSearchParams({ title })}`, { signal }),
   create: (input: BookInput) =>
     request<Book>('books', { method: 'POST', body: JSON.stringify(input) }),
   approve: (id: string) =>
@@ -77,6 +97,11 @@ export const api = {
     request<FavouriteResponse>(`books/${encodeURIComponent(id)}/favourite`, {
       method: favourite ? 'PUT' : 'DELETE',
     }),
+  setShelf: (id: string, shelf: ShelfStatus | null) =>
+    request<ShelfResponse>(
+      `books/${encodeURIComponent(id)}/shelf`,
+      shelf ? { method: 'PUT', body: JSON.stringify({ shelf }) } : { method: 'DELETE' },
+    ),
   reviews: (bookId: string, cursor: string | null, signal: AbortSignal) => {
     const query = cursor ? '?' + new URLSearchParams({ cursor }) : '';
     return request<Page<Review>>(reviewPath(bookId) + query, { signal });
@@ -120,11 +145,40 @@ export const authors = (name: string) =>
       ).items,
   });
 
-// Permissions in a book response belong to the viewer who fetched it.
+// All catalog lists refresh together after edits. Viewer-specific data never crosses accounts.
+export const bookList = (filters: string, viewer?: string) =>
+  infiniteQueryOptions({
+    queryKey: ['books', 'catalog', viewer, 'list', filters],
+    queryFn: ({ pageParam, signal }) => api.books(filters, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+
+export const recommendations = (viewer?: string) =>
+  queryOptions({
+    queryKey: ['books', 'catalog', viewer, 'recommendations'],
+    queryFn: ({ signal }) => request<RecommendationsResponse>('recommendations', { signal }),
+    retry: false,
+  });
+
+export const relatedBooks = (id: string, viewer?: string) =>
+  queryOptions({
+    queryKey: ['books', 'catalog', viewer, 'related', id],
+    queryFn: ({ signal }) =>
+      request<ListResponse<Book>>(`books/${encodeURIComponent(id)}/related`, { signal }),
+    retry: false,
+  });
+
 export const bookDetails = (id: string, viewer?: string) =>
   queryOptions({
     queryKey: ['books', 'detail', viewer, id],
     queryFn: ({ signal }) => request<Book>(`books/${encodeURIComponent(id)}`, { signal }),
+  });
+
+export const shelfCounts = (viewer: string) =>
+  queryOptions({
+    queryKey: ['books', 'shelves', viewer],
+    queryFn: ({ signal }) => request<ShelfCounts>('shelves', { signal }),
   });
 
 export function createQueryClient() {
@@ -143,6 +197,7 @@ export function changeSession(client: QueryClient, user: User | null) {
   void client.cancelQueries({ queryKey: session.queryKey });
   client.setQueryData(session.queryKey, user);
   client.removeQueries({ queryKey: ['books'] });
+  client.removeQueries({ queryKey: ['people'] });
 }
 
 export function errorText(error: unknown) {

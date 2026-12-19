@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   ArrowDownWideNarrow,
   BookOpen,
@@ -10,44 +10,14 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import type { Book, BookSort } from '@book-library/shared';
-import { api, genres, RequestError, session } from '../api';
-import { Cover } from '../components/Cover';
-import { FavouriteButton } from '../components/FavouriteButton';
-import { Rating } from '../components/Rating';
-import { StatusBadge } from '../components/StatusBadge';
+import type { BookSort } from '@book-library/shared';
+import { bookList, genres, RequestError, session } from '../api';
+import { BookCard } from './BookCard';
 import { Loading, Problem } from '../components/Feedback';
 import { SearchBanner } from './SearchBanner';
 import { FilterDialog } from './FilterDialog';
 import { CatalogPager } from './CatalogPager';
 import { catalogParams, readFilters, searchParams, type Filters } from './filters';
-
-function BookCard({ book, eager, signedIn }: { book: Book; eager: boolean; signedIn: boolean }) {
-  const { search } = useLocation();
-  return (
-    <li>
-      <Link className="book-card" to={`/books/${book.id}`} state={{ libraryUrl: `/${search}` }}>
-        <Cover book={book} eager={eager} />
-        <div className="book-caption">
-          <h3 title={book.title}>{book.title}</h3>
-          <p>{book.authors.map((a) => a.name).join(', ')}</p>
-          {book.status === 'APPROVED' ? (
-            <Rating book={book} />
-          ) : (
-            <StatusBadge status={book.status} />
-          )}
-          <div className="book-meta">
-            {book.publishedYear && <span>{book.publishedYear}</span>}
-            {book.genres.slice(0, 3).map((g) => (
-              <span key={g.id}>{g.name}</span>
-            ))}
-          </div>
-        </div>
-      </Link>
-      {signedIn && book.status === 'APPROVED' && <FavouriteButton book={book} compact />}
-    </li>
-  );
-}
 
 function ActiveFilters({
   filters,
@@ -142,10 +112,7 @@ export function Catalog() {
     !filters.yearTo;
   const query = searchParams(filters).toString();
   const books = useInfiniteQuery({
-    queryKey: ['books', 'catalog', user?.id, query],
-    queryFn: ({ pageParam, signal }) => api.books(query, pageParam, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    ...bookList(query, user?.id),
     enabled: !viewer.isPending && (!personal || !!user),
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[2] === user?.id && !personal ? keepPreviousData(previous) : undefined,
@@ -261,7 +228,7 @@ export function Catalog() {
                 ? 'Sign in to see your favourites.'
                 : 'Sign in to see the books you’ve added.'}
             </h3>
-            <Link className="button primary" to="/login" state={{ returnTo: `/?${params}` }}>
+            <Link className="button primary" to="/login" state={{ returnTo: `/library?${params}` }}>
               Sign in
             </Link>
           </div>
@@ -291,7 +258,7 @@ export function Catalog() {
                     <p>Try a different search or change your filters.</p>
                   </>
                 )}
-                <Link to="/" className="button outline">
+                <Link to="/library" className="button outline">
                   Browse all books
                 </Link>
               </div>
