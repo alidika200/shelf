@@ -6,6 +6,11 @@
 
 /* ---------- The illustration ---------- */
 
+/* Pieces enter from beyond the picture; the page must not scroll to them. */
+.home .welcome {
+  overflow-x: clip;
+}
+
 .hero-scene {
   --look-x: 0;
   --look-y: 0;
