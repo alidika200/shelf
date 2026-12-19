@@ -1,12 +1,25 @@
-# Shelf — a book library
+<p align="center">
+  <img src="web/public/reader.webp" width="420" alt="A reader and a sleeping cat on a stack of illustrated books">
+</p>
 
-Shelf is a shared book library built with React, Node and PostgreSQL. A fresh installation loads 283 books from [Open Library](https://openlibrary.org). Readers can browse 280 immediately. The other three appear in the review queue so you can try moderation.
+<h1 align="center">Shelf</h1>
 
-- **Live app:** <https://shelf-book-library.vercel.app> (the first visit after a quiet period can take up to a minute, see [Deployment](#deployment))
-- **API documentation:** [live](https://shelf-book-library.vercel.app/api/docs), or [local](http://localhost:8080/api/docs) when the Docker stack is running
-- **Design decisions and AI usage:** [DECISIONS.md](DECISIONS.md)
+<p align="center">A shared book library built with React, Node and PostgreSQL.</p>
+
+<p align="center">
+  <strong><a href="https://shelf-book-library.vercel.app">Open Shelf</a></strong> &nbsp;·&nbsp;
+  <a href="#run-it-with-docker">Quick start</a> &nbsp;·&nbsp;
+  <a href="https://shelf-book-library.vercel.app/api/docs">API docs</a> &nbsp;·&nbsp;
+  <a href="DECISIONS.md">Design&nbsp;decisions&nbsp;and&nbsp;AI&nbsp;usage</a>
+</p>
+
+<p align="center">
+  <em>After a quiet period, the <a href="#deployment">live app</a> can take up to a minute to load.</em>
+</p>
 
 ## What it does
+
+A fresh installation loads 283 books from [Open Library](https://openlibrary.org). Readers can browse 280 immediately. The other three appear in the review queue so you can try moderation.
 
 - Browse a library of books with covers, authors, genres, publication year and description.
 - Search by title, author or description. Results are ranked, and the last word you type matches as a prefix, so `harr` finds "Harry Potter".
