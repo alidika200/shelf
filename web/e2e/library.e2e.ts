@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { env } from 'node:process';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { LIMITS } from '@book-library/shared';
 
 test('a guest can page through the catalog and filter on a phone', async ({ page }) => {
@@ -26,7 +26,36 @@ test('a guest can page through the catalog and filter on a phone', async ({ page
   await expect(activeGenre).toBeVisible();
 });
 
-test('a contributor can sign in, add, search, edit and delete a book', async ({ page }) => {
+async function exerciseReviewThread(page: Page) {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Write a review').click();
+  await page.getByRole('radio', { name: '4 stars' }).check();
+  await page.getByRole('textbox', { name: /Your review/ }).fill('An excellent voyage.');
+  await button('Post review').click();
+  await expect(page.getByText('An excellent voyage.')).toBeVisible();
+  await button('Reply').click();
+  await button('Post reply').click();
+  await expect(page.getByText('Write a reply first')).toBeVisible();
+  await page.getByRole('textbox', { name: /Reply to/ }).fill('Especially the ending.');
+  await button('Post reply').click();
+  await expect(page.getByText('Especially the ending.')).toBeVisible();
+  await button('Edit your review').click();
+  await expect(page.getByRole('radio', { name: '4 stars' })).toBeChecked();
+  await page.getByRole('radio', { name: '5 stars' }).check();
+  await button('Save review').click();
+  await expect(page.getByRole('img', { name: '5 out of 5 stars' })).toBeVisible();
+  await expect(page.getByText('Especially the ending.')).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  await button('Delete reply').click();
+  await dialog.getByRole('button', { name: 'Delete reply' }).click();
+  await expect(page.getByText('Especially the ending.')).toHaveCount(0);
+  await button('Delete review').click();
+  await dialog.getByRole('button', { name: 'Delete review' }).click();
+  await expect(page.getByText('No reviews yet')).toBeVisible();
+}
+
+test('a contributor can manage a book, its favourite and a review thread', async ({ page }) => {
+  test.setTimeout(60_000);
   const password = env.SEED_DEMO_PASSWORD;
   if (!password) throw new Error('Set SEED_DEMO_PASSWORD to the local demo account password.');
   const title = 'Field Notes ' + randomUUID().slice(0, 8);
@@ -56,6 +85,8 @@ test('a contributor can sign in, add, search, edit and delete a book', async ({ 
   let deleted = false;
   try {
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await test.step('review, reply, revise and remove the thread', () =>
+      exerciseReviewThread(page));
     const favourite = button(`Favourite ${title}`);
     await favourite.click();
     await expect(favourite).toHaveAttribute('aria-pressed', 'true');

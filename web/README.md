@@ -14,7 +14,7 @@ Open [Shelf](http://localhost:5173). Vite forwards `/api` to port 3000. If you c
 
 ## Test
 
-Run `npm test -w web` for component tests with simulated responses. They exercise form validation, navigation, pagination and permission-dependent controls.
+Run `npm test -w web` for component tests with simulated responses. They cover form validation, navigation, pagination, private favourites, rating changes and permission-dependent controls.
 
 For browser tests, start a seeded local instance and set `SEED_DEMO_PASSWORD` in the root `.env` to the password used when seeding. If you changed the demo email, also set `SEED_DEMO_EMAIL`.
 
@@ -31,7 +31,7 @@ E2E_BASE_URL=http://localhost:8080 npm run test:e2e -w web
 
 In PowerShell, run `$env:E2E_BASE_URL = 'http://localhost:8080'` and then `npm run test:e2e -w web`. For an installed copy of Chrome, set `PLAYWRIGHT_CHANNEL` to `chrome` in place of installing Chromium.
 
-The mobile test checks pagination and filter retention. The contributor test signs in, refreshes the page, creates a uniquely titled book, adds it to favourites, removes it from favourites, finds it, edits it, deletes it and signs out. It only targets local instances.
+The mobile test checks pagination and filter retention. The contributor test creates a temporary book, adds a review and a reply, and checks that editing the rating preserves the reply. It also covers sign-in across reloads, favourites, search, editing, deletion and sign-out. Both tests target local instances only.
 
 ## Deploy the frontend
 

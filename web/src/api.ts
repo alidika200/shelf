@@ -10,6 +10,10 @@ import type {
   User,
   LoginInput,
   RegisterInput,
+  ReplyInput,
+  Review,
+  ReviewInput,
+  ReviewReply,
 } from '@book-library/shared';
 
 export class RequestError extends Error {
@@ -37,6 +41,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return data;
 }
 
+function reviewPath(bookId: string, reviewId?: string) {
+  const path = `books/${encodeURIComponent(bookId)}/reviews`;
+  return reviewId ? `${path}/${encodeURIComponent(reviewId)}` : path;
+}
+
 export const api = {
   login: (input: LoginInput) =>
     request<{ user: User }>('auth/login', { method: 'POST', body: JSON.stringify(input) }),
@@ -59,6 +68,23 @@ export const api = {
   setFavourite: (id: string, favourite: boolean) =>
     request<FavouriteResponse>(`books/${encodeURIComponent(id)}/favourite`, {
       method: favourite ? 'PUT' : 'DELETE',
+    }),
+  reviews: (bookId: string, cursor: string | null, signal: AbortSignal) => {
+    const query = cursor ? '?' + new URLSearchParams({ cursor }) : '';
+    return request<Page<Review>>(reviewPath(bookId) + query, { signal });
+  },
+  saveReview: (bookId: string, input: ReviewInput) =>
+    request<Review>(reviewPath(bookId, 'mine'), { method: 'PUT', body: JSON.stringify(input) }),
+  removeReview: (bookId: string, reviewId: string) =>
+    request<void>(reviewPath(bookId, reviewId), { method: 'DELETE' }),
+  addReply: (bookId: string, reviewId: string, input: ReplyInput) =>
+    request<ReviewReply>(`${reviewPath(bookId, reviewId)}/replies`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  removeReply: (bookId: string, reviewId: string, replyId: string) =>
+    request<void>(`${reviewPath(bookId, reviewId)}/replies/${encodeURIComponent(replyId)}`, {
+      method: 'DELETE',
     }),
 };
 

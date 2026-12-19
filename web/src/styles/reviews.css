@@ -1,0 +1,141 @@
+.rating-summary,
+.review-stars,
+.star-picker,
+.reply-actions,
+.reply-button,
+.review-delete,
+.reviews-heading,
+.review-byline {
+  display: flex;
+  align-items: center;
+}
+.rating-summary {
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 7px;
+}
+.rating-summary strong {
+  color: var(--ink);
+}
+.rating-summary svg[fill='currentColor'],
+.review-stars,
+.star-picker {
+  color: #a5650c;
+}
+.rating-link {
+  display: inline-block;
+}
+.rating-link .rating-summary {
+  font-size: 0.98rem;
+  margin-top: 13px;
+}
+.rating-link:hover .rating-summary {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reviews {
+  max-width: 1040px;
+  margin: 48px auto 0;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+  scroll-margin: 20px;
+  overflow-wrap: anywhere;
+}
+.reviews-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.reviews-heading h2 {
+  font-size: 1.6rem;
+}
+.reviews-heading h2 span {
+  color: var(--muted);
+  font:
+    500 1rem 'DM Sans Variable',
+    sans-serif;
+}
+.review-thread {
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+.review-byline {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.review-byline time {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.review-stars {
+  gap: 2px;
+  margin-top: 7px;
+}
+.review-thread > p,
+.review-reply > p {
+  max-width: 72ch;
+  white-space: pre-wrap;
+  line-height: 1.65;
+  margin-top: 8px;
+}
+.review-reply {
+  margin: 16px 0 0 14px;
+  border-left: 3px solid #cedccf;
+  padding: 5px 0 5px 18px;
+}
+.reply-button,
+.review-delete {
+  display: inline-flex;
+  gap: 6px;
+  margin: 8px 18px 0 0;
+  min-height: 36px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--green);
+}
+.review-delete {
+  color: var(--red);
+}
+.reply-button:hover,
+.review-delete:hover {
+  text-decoration: underline;
+}
+.reply-actions {
+  justify-content: flex-end;
+  gap: 20px;
+}
+.review-form,
+.reply-form {
+  display: grid;
+  gap: 18px;
+}
+.reply-form {
+  max-width: 640px;
+  margin-top: 18px;
+}
+.star-picker label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+.star-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.star-picker label:has(:focus-visible) {
+  outline: 2px solid var(--green);
+}
+.star-picker label:hover {
+  background: var(--cream);
+}

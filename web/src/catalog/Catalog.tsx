@@ -14,6 +14,7 @@ import type { Book, BookSort } from '@book-library/shared';
 import { api, genres, RequestError, session } from '../api';
 import { Cover } from '../components/Cover';
 import { FavouriteButton } from '../components/FavouriteButton';
+import { Rating } from '../components/Rating';
 import { Loading, Problem } from '../components/Feedback';
 import { SearchBanner } from './SearchBanner';
 import { FilterDialog } from './FilterDialog';
@@ -28,6 +29,7 @@ function BookCard({ book, eager, signedIn }: { book: Book; eager: boolean; signe
         <div className="book-caption">
           <h3 title={book.title}>{book.title}</h3>
           <p>{book.authors.map((a) => a.name).join(', ')}</p>
+          <Rating book={book} />
           <div className="book-meta">
             {book.publishedYear && <span>{book.publishedYear}</span>}
             {book.genres.slice(0, 3).map((g) => (
@@ -207,6 +209,7 @@ export function Catalog() {
                 <option value="newest">Recently added</option>
                 <option value="title">Title A–Z</option>
                 <option value="year">Year published</option>
+                <option value="rating">Highest rated</option>
               </select>
               <ChevronDown size={16} aria-hidden />
             </label>

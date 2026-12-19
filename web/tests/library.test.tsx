@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
-import type { Book, User } from '@book-library/shared';
+import type { Book, Review, User } from '@book-library/shared';
 import { routes } from '../src/App';
 import { createQueryClient } from '../src/api';
 
@@ -34,8 +34,29 @@ const book: Book = {
   updatedAt: '2025-07-01T00:00:00Z',
   permissions: { canEdit: true, canDelete: true },
   isFavourite: false,
+  averageRating: null,
+  reviewCount: 0,
+  myReview: null,
 };
 const page = { items: [book], total: 1, nextCursor: null };
+const review: Review = {
+  id: 'review-1',
+  author: reader,
+  createdAt: book.createdAt,
+  updatedAt: book.createdAt,
+  rating: 4,
+  body: 'A memorable cast',
+  permissions: { canDelete: false },
+  replies: [
+    {
+      id: 'reply-1',
+      author: { id: 'other', name: 'Robin' },
+      createdAt: book.createdAt,
+      body: 'Especially Dorothea',
+      permissions: { canDelete: false },
+    },
+  ],
+};
 const fetchMock = vi.fn<typeof fetch>();
 
 // jsdom exposes the dialog element without its native modal methods.
@@ -268,4 +289,91 @@ it('shows the book title while the cover loads and if it fails', async () => {
   expect(cover).not.toHaveTextContent('Middlemarch');
   fireEvent.error(image);
   expect(cover).toHaveTextContent('Middlemarch');
+});
+
+it('can sort the catalog by rating without a separate request for each book', async () => {
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      ...page,
+      items: [{ ...book, averageRating: 4.5, reviewCount: 2 }],
+    }),
+  );
+  const { interact, router } = openPage('/');
+  expect(await screen.findByText('4.5')).toBeVisible();
+  expect(screen.getByText('(2 reviews)')).toBeVisible();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await interact.selectOptions(screen.getByLabelText('Sort books'), 'rating');
+  expect(router.state.location.search).toBe('?sort=rating');
+  expect(fetchMock).toHaveBeenCalledWith('/api/books?sort=rating', expect.anything());
+});
+
+it('lets guests read replies and page through reviews without showing write controls', async () => {
+  const cursor = 'next/page+=';
+  fetchMock
+    .mockResolvedValueOnce(Response.json({ ...book, averageRating: 4, reviewCount: 2 }))
+    .mockResolvedValueOnce(Response.json({ items: [review], nextCursor: cursor, total: 2 }))
+    .mockResolvedValueOnce(
+      Response.json({
+        items: [{ ...review, id: 'review-2', body: 'Worth a reread', replies: [] }],
+        nextCursor: null,
+        total: 2,
+      }),
+    );
+  const { interact } = openPage(`/books/${book.id}`);
+  expect(await screen.findByText('Especially Dorothea')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Sign in to review' })).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: /^(reply|write a review|delete)/i }),
+  ).not.toBeInTheDocument();
+  await interact.click(screen.getByRole('button', { name: 'Load more reviews' }));
+  expect(await screen.findByText('Worth a reread')).toBeVisible();
+  expect(screen.getByText('A memorable cast')).toBeVisible();
+  const request = new URL(String(fetchMock.mock.calls.at(-1)?.[0]), 'http://localhost');
+  expect(request.searchParams.get('cursor')).toBe(cursor);
+});
+
+it('prefills an existing review, sends a numeric rating and honours reply permissions', async () => {
+  const mine = { ...review, permissions: { canDelete: true } };
+  const rated = { ...book, myReview: mine, averageRating: 4, reviewCount: 1 };
+  fetchMock
+    .mockResolvedValueOnce(Response.json(rated))
+    .mockResolvedValueOnce(Response.json({ items: [mine], nextCursor: null, total: 1 }));
+  const { interact } = openPage(`/books/${book.id}`, reader);
+  await screen.findByText('Especially Dorothea');
+  expect(screen.getByRole('button', { name: 'Delete review' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Delete reply' })).not.toBeInTheDocument();
+  await interact.click(screen.getByRole('button', { name: 'Edit your review' }));
+  expect(screen.getByRole('radio', { name: '4 stars' })).toBeChecked();
+  expect(screen.getByRole('textbox')).toHaveValue(mine.body);
+  await interact.click(screen.getByRole('radio', { name: '5 stars' }));
+  const revised = { ...mine, rating: 5 };
+  fetchMock.mockImplementation(async (url, options) => {
+    if (options?.method === 'PUT') return Response.json(revised);
+    if (String(url).endsWith('/reviews'))
+      return Response.json({ items: [revised], nextCursor: null, total: 1 });
+    return Response.json({ ...rated, averageRating: 5, myReview: revised });
+  });
+  await interact.click(screen.getByRole('button', { name: 'Save review' }));
+  expect(await screen.findByText('5.0')).toBeVisible();
+  expect(screen.getByText('Especially Dorothea')).toBeVisible();
+  const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
+  expect(put?.[0]).toBe(`/api/books/${book.id}/reviews/mine`);
+  expect(JSON.parse(String(put?.[1]?.body))).toEqual({ rating: 5, body: mine.body });
+});
+
+it('requires a star selection and keeps the draft if the review request fails', async () => {
+  const { interact } = openPage(`/books/${book.id}`, reader);
+  await interact.click(await screen.findByRole('button', { name: 'Write a review' }));
+  const submit = screen.getByRole('button', { name: 'Post review' });
+  await interact.click(submit);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Choose a rating');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await interact.click(screen.getByRole('radio', { name: '4 stars' }));
+  await interact.type(screen.getByRole('textbox'), 'Good read');
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await interact.click(submit);
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Check your connection and try again.',
+  );
+  expect(screen.getByRole('textbox')).toHaveValue('Good read');
 });

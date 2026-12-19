@@ -8,6 +8,8 @@ import { BackLink, Loading, Missing, Problem } from '../components/Feedback';
 import { Cover } from '../components/Cover';
 import { Dialog } from '../components/Dialog';
 import { FavouriteButton } from '../components/FavouriteButton';
+import { Rating } from '../components/Rating';
+import { Reviews } from './Reviews';
 
 function DeleteBook({
   book,
@@ -117,6 +119,9 @@ export function BookDetails() {
             ))}
           </p>
           {book.publishedYear && <p className="muted">First published in {book.publishedYear}</p>}
+          <a href="#reviews" className="rating-link">
+            <Rating book={book} />
+          </a>
           {book.description && (
             <div className="description">
               <h2>About this book</h2>
@@ -147,6 +152,7 @@ export function BookDetails() {
           )}
         </div>
       </div>
+      <Reviews key={book.id} book={book} viewer={user} />
       {confirm && <DeleteBook book={book} close={() => setConfirm(false)} returnTo={libraryUrl} />}
     </article>
   );

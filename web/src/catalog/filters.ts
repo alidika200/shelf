@@ -25,7 +25,11 @@ export function readFilters(params: URLSearchParams): Filters {
     mine: params.get('mine') === 'true',
     favourites: params.get('favourites') === 'true',
     sort:
-      sort === 'newest' || sort === 'title' || sort === 'year' ? sort : q ? 'relevance' : 'newest',
+      sort === 'newest' || sort === 'title' || sort === 'year' || sort === 'rating'
+        ? sort
+        : q
+          ? 'relevance'
+          : 'newest',
   };
 }
 

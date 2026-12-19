@@ -10,6 +10,7 @@ import '@fontsource-variable/lora/wght-italic.css';
 import './styles/base.css';
 import './styles/catalog.css';
 import './styles/books.css';
+import './styles/reviews.css';
 
 const client = createQueryClient();
 const router = createBrowserRouter(routes);
