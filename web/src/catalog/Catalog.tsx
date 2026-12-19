@@ -13,12 +13,13 @@ import {
 import type { Book, BookSort } from '@book-library/shared';
 import { api, genres, RequestError, session } from '../api';
 import { Cover } from '../components/Cover';
+import { FavouriteButton } from '../components/FavouriteButton';
 import { Loading, Problem } from '../components/Feedback';
 import { SearchBanner } from './SearchBanner';
 import { FilterDialog } from './FilterDialog';
 import { catalogParams, readFilters, searchParams, type Filters } from './filters';
 
-function BookCard({ book, eager }: { book: Book; eager: boolean }) {
+function BookCard({ book, eager, signedIn }: { book: Book; eager: boolean; signedIn: boolean }) {
   const { search } = useLocation();
   return (
     <li>
@@ -35,6 +36,7 @@ function BookCard({ book, eager }: { book: Book; eager: boolean }) {
           </div>
         </div>
       </Link>
+      {signedIn && <FavouriteButton book={book} compact />}
     </li>
   );
 }
@@ -67,6 +69,8 @@ function ActiveFilters({
       clear: () => update({ yearFrom: '', yearTo: '' }),
     });
   if (filters.mine) tags.push({ label: 'Added by me', clear: () => update({ mine: false }) });
+  if (filters.favourites)
+    tags.push({ label: 'My favourites', clear: () => update({ favourites: false }) });
   if (!tags.length) return null;
   return (
     <div className="filter-tags">
@@ -93,6 +97,7 @@ function ActiveFilters({
             yearTo: '',
             genres: [],
             mine: false,
+            favourites: false,
           })
         }
       >
@@ -117,22 +122,30 @@ export function Catalog() {
   const [view, setView] = useState(savedLayout);
   const viewer = useQuery(session);
   const user = viewer.data;
+  const personal = filters.mine || filters.favourites;
+  const title = filters.favourites ? 'My favourites' : filters.mine ? 'My books' : 'All books';
+  const favouritesOnly =
+    filters.favourites &&
+    !filters.mine &&
+    !filters.q &&
+    !filters.genres.length &&
+    !filters.authorId &&
+    !filters.yearFrom &&
+    !filters.yearTo;
   const query = searchParams(filters).toString();
   const books = useInfiniteQuery({
     queryKey: ['books', 'catalog', user?.id, query],
     queryFn: ({ pageParam, signal }) => api.books(query, pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
-    enabled: !viewer.isPending && (!filters.mine || !!user),
+    enabled: !viewer.isPending && (!personal || !!user),
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[2] === user?.id && !filters.mine
-        ? keepPreviousData(previous)
-        : undefined,
+      previousQuery?.queryKey[2] === user?.id && !personal ? keepPreviousData(previous) : undefined,
   });
   const items = books.data?.pages.flatMap((page) => page.items);
   const count = books.data?.pages[0]?.total;
   const needsLogin =
-    (filters.mine && user === null) ||
+    (personal && user === null) ||
     (books.error instanceof RequestError && books.error.problem.code === 'UNAUTHENTICATED');
 
   const update = (changes: Partial<Filters>) =>
@@ -171,7 +184,7 @@ export function Catalog() {
       <section aria-label="Book collection">
         <div className="catalog-bar">
           <h2>
-            {filters.q ? 'Search results' : filters.mine ? 'My books' : 'All books'}
+            {filters.q ? 'Search results' : title}
             {count !== undefined && !needsLogin && <span aria-live="polite">{count}</span>}
           </h2>
           <div className="catalog-controls">
@@ -229,11 +242,15 @@ export function Catalog() {
             }}
           />
         )}
-        {filters.mine && viewer.isError ? (
+        {personal && viewer.isError ? (
           <Problem error={viewer.error} retry={viewer.refetch} />
         ) : needsLogin ? (
           <div className="empty">
-            <h3>Sign in to see the books you’ve added.</h3>
+            <h3>
+              {filters.favourites
+                ? 'Sign in to see your favourites.'
+                : 'Sign in to see the books you’ve added.'}
+            </h3>
             <Link className="button primary" to="/login" state={{ returnTo: `/?${params}` }}>
               Sign in
             </Link>
@@ -253,8 +270,17 @@ export function Catalog() {
             {items?.length === 0 && (
               <div className="empty">
                 <BookOpen size={36} />
-                <h3>{filters.mine && !filters.q ? 'No books here yet' : 'No books found'}</h3>
-                <p>Try a different search or change your filters.</p>
+                {favouritesOnly ? (
+                  <>
+                    <h3>No favourites yet</h3>
+                    <p>Use the heart on a book to save it here.</p>
+                  </>
+                ) : (
+                  <>
+                    <h3>{filters.mine && !filters.q ? 'No books here yet' : 'No books found'}</h3>
+                    <p>Try a different search or change your filters.</p>
+                  </>
+                )}
                 <Link to="/" className="button outline">
                   Browse all books
                 </Link>
@@ -263,7 +289,7 @@ export function Catalog() {
             {!!items?.length && (
               <ul className={`book-list ${view}`} aria-busy={books.isPlaceholderData}>
                 {items.map((book, index) => (
-                  <BookCard book={book} key={book.id} eager={index < 6} />
+                  <BookCard book={book} key={book.id} eager={index < 6} signedIn={!!user} />
                 ))}
               </ul>
             )}

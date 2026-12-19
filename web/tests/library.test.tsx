@@ -33,6 +33,7 @@ const book: Book = {
   createdAt: '2025-07-01T00:00:00Z',
   updatedAt: '2025-07-01T00:00:00Z',
   permissions: { canEdit: true, canDelete: true },
+  isFavourite: false,
 };
 const page = { items: [book], total: 1, nextCursor: null };
 const fetchMock = vi.fn<typeof fetch>();
@@ -84,6 +85,7 @@ afterEach(() => {
 
 it('combines search and genre filters and restores them after viewing a book', async () => {
   const { interact, router } = openPage('/');
+  expect(screen.queryByRole('link', { name: 'Favourites' })).not.toBeInTheDocument();
   await interact.type(screen.getByRole('searchbox'), 'midd{Enter}');
   await interact.click(screen.getByRole('button', { name: 'Filters' }));
   await interact.click(await screen.findByLabelText('Fiction'));
@@ -92,9 +94,58 @@ it('combines search and genre filters and restores them after viewing a book', a
   await interact.click(await screen.findByRole('link', { name: /Middlemarch/ }));
   expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Middlemarch');
   expect(screen.queryByRole('link', { name: 'Edit book' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Favourite Middlemarch' })).not.toBeInTheDocument();
   await interact.click(screen.getByRole('link', { name: 'Back to library' }));
   expect(screen.getByRole('searchbox')).toHaveValue('midd');
   expect(screen.getByRole('button', { name: 'Remove Fiction' })).toBeInTheDocument();
+});
+
+it('asks a guest to sign in before requesting private favourites', async () => {
+  openPage('/?favourites=true');
+  expect(await screen.findByText('Sign in to see your favourites.')).toBeVisible();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('saves a book from the catalog and removes it from the favourites list on the detail page', async () => {
+  let saved = false;
+  const endpoint = `/api/books/${book.id}/favourite`;
+  fetchMock.mockImplementation(async (url, init) => {
+    if (url === endpoint) {
+      saved = init?.method === 'PUT';
+      return Response.json({ isFavourite: saved });
+    }
+    const item = { ...book, isFavourite: saved };
+    if (url === `/api/books/${book.id}`) return Response.json(item);
+    const items = url === '/api/books?favourites=true' && !saved ? [] : [item];
+    return Response.json({ items, total: items.length, nextCursor: null });
+  });
+  const { interact } = openPage('/', reader);
+  const toggle = (pressed: boolean) =>
+    screen.findByRole('button', { name: 'Favourite Middlemarch', pressed });
+  await interact.click(await toggle(false));
+  await toggle(true);
+  expect(fetchMock).toHaveBeenCalledWith(endpoint, expect.objectContaining({ method: 'PUT' }));
+  await interact.click(screen.getByRole('link', { name: 'Favourites' }));
+  expect(await screen.findByRole('heading', { name: /My favourites\s*1/ })).toBeVisible();
+  expect(fetchMock).toHaveBeenCalledWith('/api/books?favourites=true', expect.anything());
+  await interact.click(await screen.findByRole('link', { name: /Middlemarch/ }));
+  await screen.findByRole('heading', { level: 1, name: book.title });
+  await interact.click(await toggle(true));
+  await toggle(false);
+  expect(fetchMock).toHaveBeenCalledWith(endpoint, expect.objectContaining({ method: 'DELETE' }));
+  await interact.click(screen.getByRole('link', { name: 'Back to library' }));
+  expect(await screen.findByRole('heading', { name: 'No favourites yet' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: /My favourites/ })).toHaveTextContent('0');
+});
+
+it('keeps the original favourite state if a save fails', async () => {
+  const { interact } = openPage('/', reader);
+  const toggle = await screen.findByRole('button', { name: 'Favourite Middlemarch' });
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await interact.click(toggle);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t update favourites');
+  expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  expect(toggle).toBeEnabled();
 });
 
 it('passes an opaque cursor unchanged and starts a new page when the sort changes', async () => {

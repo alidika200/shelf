@@ -56,7 +56,14 @@ test('a contributor can sign in, add, search, edit and delete a book', async ({ 
   let deleted = false;
   try {
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
-    await link('Back to library').click();
+    const favourite = button(`Favourite ${title}`);
+    await favourite.click();
+    await expect(favourite).toHaveAttribute('aria-pressed', 'true');
+    await link('Favourites').click();
+    await expect(favourite).toHaveAttribute('aria-pressed', 'true');
+    await favourite.click();
+    await expect(favourite).toHaveCount(0);
+    await link('Library').click();
     await page.getByRole('searchbox').fill(title);
     await expect(page.getByRole('heading', { name: /Search results/ })).toBeVisible();
     await page.getByRole('heading', { name: title }).click();

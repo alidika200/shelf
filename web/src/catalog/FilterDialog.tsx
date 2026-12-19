@@ -104,14 +104,24 @@ export function FilterDialog({ current, signedIn, apply, close }: Props) {
           )}
         </div>
         {signedIn && (
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={draft.mine}
-              onChange={(e) => update({ mine: e.target.checked })}
-            />
-            Added by me
-          </label>
+          <>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={draft.mine}
+                onChange={(e) => update({ mine: e.target.checked })}
+              />
+              Added by me
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={draft.favourites}
+                onChange={(e) => update({ favourites: e.target.checked })}
+              />
+              My favourites
+            </label>
+          </>
         )}
         <div className="actions dialog-actions">
           <button
@@ -125,6 +135,7 @@ export function FilterDialog({ current, signedIn, apply, close }: Props) {
                 yearFrom: '',
                 yearTo: '',
                 mine: false,
+                favourites: false,
               })
             }
           >

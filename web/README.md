@@ -31,7 +31,7 @@ E2E_BASE_URL=http://localhost:8080 npm run test:e2e -w web
 
 In PowerShell, run `$env:E2E_BASE_URL = 'http://localhost:8080'` and then `npm run test:e2e -w web`. For an installed copy of Chrome, set `PLAYWRIGHT_CHANNEL` to `chrome` in place of installing Chromium.
 
-The mobile test checks pagination and filter retention. The contributor test signs in, refreshes the page, creates a uniquely titled book, finds it, edits it, deletes it and signs out. It only targets local instances.
+The mobile test checks pagination and filter retention. The contributor test signs in, refreshes the page, creates a uniquely titled book, adds it to favourites, removes it from favourites, finds it, edits it, deletes it and signs out. It only targets local instances.
 
 ## Deploy the frontend
 

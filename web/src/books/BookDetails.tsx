@@ -7,6 +7,7 @@ import { api, bookDetails, errorText, RequestError, session } from '../api';
 import { BackLink, Loading, Missing, Problem } from '../components/Feedback';
 import { Cover } from '../components/Cover';
 import { Dialog } from '../components/Dialog';
+import { FavouriteButton } from '../components/FavouriteButton';
 
 function DeleteBook({
   book,
@@ -123,8 +124,9 @@ export function BookDetails() {
             </div>
           )}
           <p className="credit">Added by {book.createdBy.name}</p>
-          {user && (book.permissions.canEdit || book.permissions.canDelete) && (
+          {user && (
             <div className="actions">
+              <FavouriteButton book={book} />
               {book.permissions.canEdit && (
                 <Link className="button primary" to={`/books/${id}/edit`} state={{ libraryUrl }}>
                   <Pencil />

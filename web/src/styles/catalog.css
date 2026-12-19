@@ -213,6 +213,50 @@
 .book-list[aria-busy='true'] {
   opacity: 0.55;
 }
+.book-list > li {
+  position: relative;
+}
+.card-favourite {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  text-align: right;
+}
+.card-favourite .favourite-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--green);
+  background: var(--paper);
+  box-shadow: 0 1px 6px #102b2350;
+}
+.favourite-toggle[aria-pressed='true'] svg {
+  color: var(--red);
+  fill: currentColor;
+}
+.card-favourite .favourite-toggle:hover {
+  background: var(--sage);
+}
+.card-favourite .field-error {
+  background: var(--paper);
+  padding: 6px 8px;
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+.list .card-favourite {
+  top: 18px;
+  right: 0;
+}
+.list .card-favourite .favourite-toggle {
+  box-shadow: none;
+  border: 1px solid var(--line);
+}
+.list li:has(.card-favourite) .book-caption {
+  padding-right: 42px;
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

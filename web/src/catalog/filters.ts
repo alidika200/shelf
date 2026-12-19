@@ -8,6 +8,7 @@ export interface Filters {
   authorId: string;
   authorName: string;
   mine: boolean;
+  favourites: boolean;
   sort: BookSort;
 }
 
@@ -22,6 +23,7 @@ export function readFilters(params: URLSearchParams): Filters {
     authorId: params.get('authorId') ?? '',
     authorName: params.get('authorName') ?? '',
     mine: params.get('mine') === 'true',
+    favourites: params.get('favourites') === 'true',
     sort:
       sort === 'newest' || sort === 'title' || sort === 'year' ? sort : q ? 'relevance' : 'newest',
   };
@@ -35,6 +37,7 @@ export function searchParams(filters: Filters) {
   if (filters.yearFrom) params.set('yearFrom', filters.yearFrom);
   if (filters.yearTo) params.set('yearTo', filters.yearTo);
   if (filters.mine) params.set('mine', 'true');
+  if (filters.favourites) params.set('favourites', 'true');
   if (filters.sort !== (filters.q ? 'relevance' : 'newest')) params.set('sort', filters.sort);
   return params;
 }

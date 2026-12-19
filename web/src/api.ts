@@ -4,6 +4,7 @@ import type {
   Author,
   Book,
   BookInput,
+  FavouriteResponse,
   GenreWithCount,
   Page,
   User,
@@ -55,6 +56,10 @@ export const api = {
       body: JSON.stringify(input),
     }),
   remove: (id: string) => request<void>(`books/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  setFavourite: (id: string, favourite: boolean) =>
+    request<FavouriteResponse>(`books/${encodeURIComponent(id)}/favourite`, {
+      method: favourite ? 'PUT' : 'DELETE',
+    }),
 };
 
 export const session = queryOptions({

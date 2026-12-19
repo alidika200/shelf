@@ -29,7 +29,9 @@ export function Header() {
   const [menu, setMenu] = useState<'account' | 'genres' | null>(null);
   const header = useRef<HTMLElement>(null);
   const onAuthPage = ['/register', '/login'].includes(location.pathname);
-  const mine = new URLSearchParams(location.search).get('mine') === 'true';
+  const filters = new URLSearchParams(location.search);
+  const mine = filters.get('mine') === 'true';
+  const favourites = filters.get('favourites') === 'true';
   const authState = onAuthPage ? location.state : { returnTo: location.pathname + location.search };
   const logout = useMutation({
     mutationFn: api.logout,
@@ -73,7 +75,7 @@ export function Header() {
         <nav aria-label="Library navigation" className="main-nav">
           <Link
             className="nav-link"
-            aria-current={location.pathname === '/' && !mine ? 'page' : undefined}
+            aria-current={location.pathname === '/' && !mine && !favourites ? 'page' : undefined}
             to="/"
           >
             Library
@@ -93,9 +95,22 @@ export function Header() {
             )}
           </div>
           {user && (
-            <Link className="nav-link" aria-current={mine ? 'page' : undefined} to="/?mine=true">
-              My books
-            </Link>
+            <>
+              <Link
+                className="nav-link"
+                aria-current={mine && !favourites ? 'page' : undefined}
+                to="/?mine=true"
+              >
+                My books
+              </Link>
+              <Link
+                className="nav-link"
+                aria-current={favourites ? 'page' : undefined}
+                to="/?favourites=true"
+              >
+                Favourites
+              </Link>
+            </>
           )}
         </nav>
         <div className="account">
@@ -120,6 +135,7 @@ export function Header() {
                     <strong>{user.name}</strong>
                     <small>{user.role === 'ADMIN' ? 'Administrator' : 'Contributor'}</small>
                     <Link to="/?mine=true">My books</Link>
+                    <Link to="/?favourites=true">Favourites</Link>
                     <button disabled={logout.isPending} onClick={() => logout.mutate()}>
                       <LogOut size={16} />
                       Sign out
