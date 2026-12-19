@@ -8,7 +8,7 @@ import { Home } from './Home';
 const AuthPage = lazy(() => import('./AuthPage'));
 const BookDetails = lazy(() => import('./books/BookDetails'));
 const BookEditor = lazy(() => import('./books/BookEditor'));
-const ReviewQueue = lazy(() => import('./books/ReviewQueue'));
+const Suggestions = lazy(() => import('./books/Suggestions'));
 const MyBooks = lazy(() => import('./MyBooks'));
 const People = lazy(() => import('./People'));
 
@@ -16,6 +16,14 @@ function LegacyShelves() {
   const { search } = useLocation();
   const tab = new URLSearchParams(search).get('shelf');
   return <Navigate replace to={tab ? `/my-books?tab=${encodeURIComponent(tab)}` : '/my-books'} />;
+}
+
+function Library() {
+  const params = new URLSearchParams(useLocation().search);
+  // Keep combined catalog searches working while redirecting old navigation links.
+  if (params.get('mine') === 'true' && params.size === 1)
+    return <Navigate replace to="/my-suggestions" />;
+  return <Catalog />;
 }
 
 function Index() {
@@ -67,14 +75,15 @@ export const routes: RouteObject[] = [
     ),
     children: [
       { index: true, Component: Index },
-      { path: 'library', Component: Catalog },
+      { path: 'library', Component: Library },
       { path: 'shelves', Component: LegacyShelves },
       { path: 'my-books', Component: MyBooks },
       { path: 'people', Component: People },
       { path: 'login', element: <AuthPage mode="login" /> },
       { path: 'register', element: <AuthPage mode="register" /> },
       { path: 'books/new', Component: BookEditor },
-      { path: 'review-queue', Component: ReviewQueue },
+      { path: 'my-suggestions', element: <Suggestions mine /> },
+      { path: 'review-queue', element: <Suggestions /> },
       { path: 'books/:id', Component: BookDetails },
       { path: 'books/:id/edit', Component: BookEditor },
       { path: '*', Component: Missing },

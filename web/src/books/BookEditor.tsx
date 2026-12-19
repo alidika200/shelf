@@ -84,11 +84,13 @@ function BookForm({ book, viewer }: { book?: Book; viewer: User }) {
       void client.invalidateQueries({ queryKey: ['books', 'catalog'] });
       void client.invalidateQueries({ queryKey: ['genres'] });
       void client.invalidateQueries({ queryKey: ['authors'] });
+      const submitted = saved.status === 'PENDING' && (suggesting || resubmitting);
       navigate(`/books/${saved.id}`, {
         replace: true,
         state: {
           ...state,
-          submitted: saved.status === 'PENDING' && (suggesting || resubmitting),
+          ...(submitted && { libraryUrl: '/my-suggestions' }),
+          submitted,
         },
       });
     } catch (error) {

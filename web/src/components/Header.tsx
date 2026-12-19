@@ -117,8 +117,8 @@ export function Header() {
               </Link>
               <Link
                 className="nav-link contributions-link"
-                aria-current={mine && !favourites ? 'page' : undefined}
-                to="/library?mine=true"
+                aria-current={location.pathname === '/my-suggestions' ? 'page' : undefined}
+                to="/my-suggestions"
               >
                 My suggestions
               </Link>
@@ -165,7 +165,7 @@ export function Header() {
                     <strong>{user.name}</strong>
                     <small>{roleLabels[user.role]}</small>
                     <Link to="/my-books">My books</Link>
-                    <Link to="/library?mine=true">My suggestions</Link>
+                    <Link to="/my-suggestions">My suggestions</Link>
                     {showQueue && <Link to="/review-queue">Review queue</Link>}
                     {user.role === 'ADMIN' && <Link to="/people">People</Link>}
                     <button disabled={logout.isPending} onClick={() => logout.mutate()}>

@@ -150,7 +150,7 @@ export default function BookDetails() {
                   {resubmit
                     ? 'Update the details and submit again.'
                     : 'Your suggestion will appear in the library once it is approved.'}{' '}
-                  <Link className="text-link" to="/library?mine=true">
+                  <Link className="text-link" to="/my-suggestions">
                     View my suggestions
                   </Link>
                 </p>
@@ -205,6 +205,7 @@ export default function BookDetails() {
 
 function backLinkLabel(url: string) {
   if (url.startsWith('/review-queue')) return 'Back to review queue';
+  if (url.startsWith('/my-suggestions')) return 'Back to my suggestions';
   if (url.startsWith('/my-books') || url.startsWith('/shelves')) return 'Back to my books';
   return url === '/' ? 'Back to home' : 'Back to library';
 }
