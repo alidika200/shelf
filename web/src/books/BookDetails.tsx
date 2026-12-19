@@ -11,6 +11,7 @@ import { Dialog } from '../components/Dialog';
 import { FavouriteButton } from '../components/FavouriteButton';
 import { Rating } from '../components/Rating';
 import { Reviews } from './Reviews';
+import { Description } from './Description';
 import { FindACopy } from './FindACopy';
 import { ModerationActions } from './ModerationActions';
 import { StatusBadge } from '../components/StatusBadge';
@@ -158,12 +159,7 @@ export default function BookDetails() {
               )}
             </div>
           )}
-          {book.description && (
-            <div className="description">
-              <h2>About this book</h2>
-              <p>{book.description}</p>
-            </div>
-          )}
+          {book.description && <Description key={book.id} text={book.description} />}
           {approved && <FindACopy book={book} />}
           <p className="credit">Added by {book.createdBy.name}</p>
           {book.permissions.canReview && <ModerationActions book={book} />}

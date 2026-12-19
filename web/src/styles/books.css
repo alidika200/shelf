@@ -108,6 +108,16 @@
   color: #33463f;
   font-size: 1.05rem;
 }
+.description p[data-shortened='true'] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 9;
+}
+.description .text-link {
+  min-height: 40px;
+  margin-top: 6px;
+}
 .find-copy {
   display: flex;
   flex-wrap: wrap;
