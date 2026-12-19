@@ -29,3 +29,6 @@ Thumbs.db
 
 # Deployment tooling
 .vercel/
+
+# Generated Prisma client (rebuilt by `prisma generate`)
+api/src/generated/

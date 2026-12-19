@@ -3,3 +3,6 @@ dist
 coverage
 package-lock.json
 .collab
+api/src/generated
+api/prisma/data
+api/prisma/migrations
