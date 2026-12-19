@@ -181,7 +181,7 @@ describe('malformed requests to the real app', () => {
       .post('/api/auth/register')
       .set('Content-Type', 'application/json')
       .send(
-        '{"__proto__":{"role":"ADMIN"},"email":"proto@example.com","password":"long-enough-pw","name":"P"}',
+        '{"__proto__":{"role":"ADMIN"},"email":"proto@example.com","password":"long-enough-pw","firstName":"P"}',
       );
 
     // Whether it is refused or ignored, it must never produce an admin or a 500.

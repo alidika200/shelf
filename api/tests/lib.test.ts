@@ -52,7 +52,7 @@ describe('password length', () => {
   });
 
   it('accepts exactly 72 bytes and rejects 73', () => {
-    const base = { email: 'a@example.com', name: 'A' };
+    const base = { email: 'a@example.com', firstName: 'A' };
     expect(registerSchema.safeParse({ ...base, password: 'a'.repeat(72) }).success).toBe(true);
     expect(registerSchema.safeParse({ ...base, password: 'a'.repeat(73) }).success).toBe(false);
   });

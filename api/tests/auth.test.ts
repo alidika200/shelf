@@ -6,7 +6,7 @@ import { app, createUser, PASSWORD, resetDatabase, signedInAgent } from './helpe
 beforeEach(resetDatabase);
 afterAll(() => prisma.$disconnect());
 
-const newUser = { email: 'Reader@Example.com', password: PASSWORD, name: 'Reader' };
+const newUser = { email: 'Reader@Example.com', password: PASSWORD, firstName: 'June' };
 
 function sessionCookie(response: request.Response): string {
   const cookies = response.get('Set-Cookie') ?? [];
@@ -16,18 +16,47 @@ function sessionCookie(response: request.Response): string {
 describe('POST /api/auth/register', () => {
   it('creates a USER, signs them in and never returns the password hash', async () => {
     const agent = request.agent(app);
-    const response = await agent.post('/api/auth/register').send(newUser);
+    const response = await agent
+      .post('/api/auth/register')
+      .send({ ...newUser, lastName: ' Reader ' });
 
     expect(response.status).toBe(201);
     expect(response.body.user).toEqual({
       id: expect.any(String),
       email: 'reader@example.com', // stored lower-case
-      name: 'Reader',
+      name: 'June Reader',
       role: 'USER',
     });
+    const stored = await prisma.user.findUniqueOrThrow({
+      where: { id: response.body.user.id },
+      select: { firstName: true, lastName: true },
+    });
+    expect(stored).toEqual({ firstName: 'June', lastName: 'Reader' });
 
     const me = await agent.get('/api/auth/me');
-    expect(me.body.user.email).toBe('reader@example.com');
+    expect(me.body.user).toEqual(response.body.user);
+  });
+
+  it.each([undefined, '', '   '])('uses the first name alone for lastName %j', async (lastName) => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...newUser, lastName })
+      .expect(201);
+    expect(response.body.user.name).toBe('June');
+    const stored = await prisma.user.findUniqueOrThrow({
+      where: { id: response.body.user.id },
+      select: { firstName: true, lastName: true, name: true },
+    });
+    expect(stored).toEqual({ firstName: 'June', lastName: null, name: 'June' });
+  });
+
+  it('requires a first name even when a last name is supplied', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...newUser, firstName: undefined, lastName: 'Reader' })
+      .expect(400);
+    expect(response.body.error.details).toEqual([expect.objectContaining({ path: 'firstName' })]);
+    expect(await prisma.user.count()).toBe(0);
   });
 
   it('sets a cookie that scripts cannot read and other sites cannot send', async () => {
@@ -71,12 +100,12 @@ describe('POST /api/auth/register', () => {
   it('reports each invalid field by name', async () => {
     const response = await request(app)
       .post('/api/auth/register')
-      .send({ email: 'not-an-email', password: 'short', name: ' ' });
+      .send({ email: 'not-an-email', password: 'short', firstName: ' ', lastName: '123' });
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
     const paths = response.body.error.details.map((detail: { path: string }) => detail.path);
-    expect(paths).toEqual(expect.arrayContaining(['email', 'password', 'name']));
+    expect(paths).toEqual(expect.arrayContaining(['email', 'password', 'firstName', 'lastName']));
   });
 
   it('rejects a password longer than 72 bytes even when it is under 72 characters', async () => {

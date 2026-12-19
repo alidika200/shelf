@@ -156,10 +156,24 @@ describe('request schemas', () => {
   // schemas: values that exist only there show up here.
   it('carries the rules of the shared Zod schemas, including piped validators', () => {
     const body = operations.get('POST /api/auth/register')?.requestBody?.content['application/json']
-      .schema as { properties: Record<string, JsonSchema>; additionalProperties: boolean };
+      .schema as {
+      properties: Record<string, JsonSchema>;
+      additionalProperties: boolean;
+      required: string[];
+    };
 
     expect(body.additionalProperties).toBe(false);
-    expect(body.properties.name).toMatchObject({ minLength: 1, maxLength: LIMITS.userName.max });
+    expect(body.required).toEqual(['firstName', 'email', 'password']);
+    expect(body.properties).not.toHaveProperty('name');
+    expect(body.properties.firstName).toMatchObject({
+      minLength: 1,
+      maxLength: LIMITS.userName.max,
+    });
+    expect(body.properties.lastName).toMatchObject({
+      type: 'string',
+      maxLength: LIMITS.userName.max,
+      description: expect.stringMatching(/optional/i),
+    });
     expect(body.properties.email).toMatchObject({
       maxLength: LIMITS.email.max,
       allOf: [expect.objectContaining({ format: 'email' })],
@@ -354,7 +368,7 @@ describe('responses match the documented schemas', () => {
     const credentials = { email: 'owner@example.com', password: PASSWORD };
     check(
       'POST /api/auth/register',
-      await agent.post('/api/auth/register').send({ ...credentials, name: 'Owner' }),
+      await agent.post('/api/auth/register').send({ ...credentials, firstName: 'Owner' }),
     );
     check('POST /api/auth/logout', await agent.post('/api/auth/logout'));
     check('POST /api/auth/login', await agent.post('/api/auth/login').send(credentials));
@@ -503,7 +517,7 @@ describe('responses match the documented schemas', () => {
       'POST /api/auth/register',
       await guest
         .post('/api/auth/register')
-        .send({ email: 'taken@example.com', password: PASSWORD, name: 'Again' }),
+        .send({ email: 'taken@example.com', password: PASSWORD, firstName: 'Again' }),
       409,
       'EMAIL_TAKEN',
     );

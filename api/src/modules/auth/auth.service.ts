@@ -1,4 +1,4 @@
-import type { User } from '@book-library/shared';
+import type { RegisterInput, User } from '@book-library/shared';
 import bcrypt from 'bcryptjs';
 import { config } from '../../config.js';
 import { prisma } from '../../db.js';
@@ -22,16 +22,19 @@ export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, config.bcryptCost);
 }
 
-export async function registerUser(input: {
-  email: string;
-  password: string;
-  name: string;
-}): Promise<User> {
+export async function registerUser(input: RegisterInput): Promise<User> {
+  const { email, firstName, lastName } = input;
   const passwordHash = await hashPassword(input.password);
   try {
     // Role is never taken from the request: every registration is a USER.
     return await prisma.user.create({
-      data: { email: input.email, name: input.name, passwordHash },
+      data: {
+        email,
+        firstName,
+        lastName: lastName ?? null,
+        name: lastName ? `${firstName} ${lastName}` : firstName,
+        passwordHash,
+      },
       select: publicUser,
     });
   } catch (error) {

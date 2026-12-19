@@ -128,7 +128,7 @@ describe('origin check on state-changing requests', () => {
       request(app)
         .post('/api/auth/register')
         .set(evil)
-        .send({ email: 'x@example.com', password: PASSWORD, name: 'X' }),
+        .send({ email: 'x@example.com', password: PASSWORD, firstName: 'X' }),
       request(app)
         .post('/api/auth/login')
         .set(evil)
@@ -282,7 +282,7 @@ describe('sessions', () => {
   it('does not treat a password with surrounding spaces as the same password', async () => {
     await request(app)
       .post('/api/auth/register')
-      .send({ email: 'reader@example.com', password: ' spaced-password ', name: 'Reader' })
+      .send({ email: 'reader@example.com', password: ' spaced-password ', firstName: 'Reader' })
       .expect(201);
     const login = (password: string) =>
       request(app).post('/api/auth/login').send({ email: 'reader@example.com', password });
@@ -442,7 +442,7 @@ describe('hostile input', () => {
       ann.agent.post(repliesUrl).send({ body: 'nul\u0000reply' }),
       request(app)
         .post('/api/auth/register')
-        .send({ email: 'nul@example.com', password: PASSWORD, name: 'Nul\u0000Name' }),
+        .send({ email: 'nul@example.com', password: PASSWORD, firstName: 'Nul\u0000Name' }),
     ]);
 
     expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 400, 400, 400]);
@@ -467,7 +467,7 @@ describe('hostile input', () => {
       .send({ ...input, title: 'nul\u0000title', authors: ['Brand New Author'] });
     await request(app)
       .post('/api/auth/register')
-      .send({ email: 'nul@example.com', password: PASSWORD, name: 'Nul\u0000Name' });
+      .send({ email: 'nul@example.com', password: PASSWORD, firstName: 'Nul\u0000Name' });
 
     expect(await rowCounts()).toEqual(before);
   });

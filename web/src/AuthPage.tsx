@@ -11,9 +11,10 @@ import {
   type LoginInput,
   type RegisterInput,
 } from '@book-library/shared';
-import { api, changeSession } from './api';
+import { api, changeSession, RequestError } from './api';
 import { Field, fieldProps, showFormError } from './components/Field';
 import { BackLink } from './components/Feedback';
+import './styles/auth.css';
 
 type Mode = 'register' | 'login';
 
@@ -35,18 +36,24 @@ function AuthForm({ mode }: { mode: Mode }) {
     getFieldState,
   } = useForm<RegisterInput | LoginInput>({
     resolver: zodResolver(creating ? registerSchema : loginSchema),
+    mode: creating ? 'all' : 'onSubmit',
   });
   async function submit(input: RegisterInput | LoginInput) {
     try {
-      const result = await ('name' in input ? api.register(input) : api.login(input));
+      const result = await ('firstName' in input ? api.register(input) : api.login(input));
       changeSession(client, result.user);
       if (creating) navigate('/', { replace: true, state: { welcome: true } });
       else navigate(state?.returnTo || '/', { replace: true });
     } catch (error) {
-      showFormError(error, setError);
+      if (error instanceof RequestError && error.problem.code === 'EMAIL_TAKEN') {
+        setError('email', { type: 'server', message: error.message }, { shouldFocus: true });
+      } else {
+        showFormError(error, setError);
+      }
     }
   }
-  const nameError = getFieldState('name').error?.message;
+  const firstNameError = getFieldState('firstName').error?.message;
+  const lastNameError = getFieldState('lastName').error?.message;
   const action = creating ? 'Create account' : 'Sign in';
   return (
     <div className="wrap subpage">
@@ -60,18 +67,29 @@ function AuthForm({ mode }: { mode: Mode }) {
           <h1>{creating ? 'Join Shelf' : 'Welcome back'}</h1>
           <p className="muted">
             {creating
-              ? 'Create an account to save books and share suggestions.'
+              ? 'Your name will appear on reviews and book credits.'
               : 'Sign in to manage your books.'}
           </p>
           {creating && (
-            <Field id="name" label="Name" error={nameError}>
-              <input
-                {...fieldProps('name', nameError)}
-                autoComplete="name"
-                maxLength={LIMITS.userName.max}
-                {...register('name')}
-              />
-            </Field>
+            <div className="name-fields">
+              <Field id="firstName" label="First name" error={firstNameError}>
+                <input
+                  {...fieldProps('firstName', firstNameError)}
+                  autoComplete="given-name"
+                  maxLength={LIMITS.userName.max}
+                  required
+                  {...register('firstName')}
+                />
+              </Field>
+              <Field id="lastName" label="Last name (optional)" error={lastNameError}>
+                <input
+                  {...fieldProps('lastName', lastNameError)}
+                  autoComplete="family-name"
+                  maxLength={LIMITS.userName.max}
+                  {...register('lastName')}
+                />
+              </Field>
+            </div>
           )}
           <Field id="email" label="Email address" error={errors.email?.message}>
             <input
@@ -79,6 +97,7 @@ function AuthForm({ mode }: { mode: Mode }) {
               type="email"
               autoComplete="email"
               maxLength={LIMITS.email.max}
+              required
               {...register('email')}
             />
           </Field>
@@ -88,6 +107,7 @@ function AuthForm({ mode }: { mode: Mode }) {
                 {...fieldProps('password', errors.password?.message)}
                 type={visible ? 'text' : 'password'}
                 autoComplete={creating ? 'new-password' : 'current-password'}
+                required
                 {...register('password')}
               />
               <button

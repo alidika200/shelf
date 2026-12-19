@@ -71,7 +71,26 @@ export function utf8ByteLength(value: string): number {
   return bytes;
 }
 
+// Allow letters from any script and their combining marks. A separator must
+// connect two parts of a name, as in Anne-Marie, O’Connor or de la Cruz.
+// A blank value is allowed here so the optional last name can be cleared.
+const personalNamePattern = /^(?:\p{L}[\p{L}\p{M}]*(?:[ '’‐‑-]\p{L}[\p{L}\p{M}]*)*)?$/u;
+
+function personalName(label: string) {
+  return z
+    .string({ error: `Enter a valid ${label.toLowerCase()}` })
+    .trim()
+    .normalize('NFC')
+    .overwrite((name) => name.replace(/\p{Zs}+/gu, ' '))
+    .max(LIMITS.userName.max, `${label} must be at most ${LIMITS.userName.max} characters`)
+    .regex(personalNamePattern, 'Use letters with spaces, hyphens or apostrophes between them.');
+}
+
 export const registerSchema = z.strictObject({
+  firstName: personalName('First name').min(1, 'First name is required'),
+  lastName: personalName('Last name')
+    .transform((name) => name || undefined)
+    .optional(),
   email,
   password: z
     .string()
@@ -80,11 +99,6 @@ export const registerSchema = z.strictObject({
       (value) => utf8ByteLength(value) <= LIMITS.password.maxBytes,
       `Password is too long (at most ${LIMITS.password.maxBytes} bytes; accented characters and emoji count as more than one)`,
     ),
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Name is required')
-    .max(LIMITS.userName.max, `Name must be at most ${LIMITS.userName.max} characters`),
 });
 
 export const loginSchema = z.strictObject({

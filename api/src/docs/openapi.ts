@@ -264,6 +264,10 @@ const paths: OpenApiDocument['paths'] = {
       description: `**Access: anyone.** Creates a user with the \`USER\` role (a role cannot be requested) and starts a session. Limited, together with login, to ${config.authRateLimitMax} attempts per client per 15 minutes.`,
       access: 'public',
       body: describedRequestSchema(registerSchema, {
+        firstName:
+          'Required given name. Letters may be separated by spaces, hyphens or apostrophes. Shown on public credits and reviews.',
+        lastName:
+          'Optional family name. Uses the same characters as the first name. Omit or leave blank to display only the first name.',
         email: 'Trimmed and lower-cased before it is checked and stored.',
         password: `At most ${LIMITS.password.maxBytes} bytes of UTF-8; accented characters and emoji count as more than one.`,
       }),

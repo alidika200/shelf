@@ -272,7 +272,7 @@ describe('auth rate limit', () => {
   it('counts login and register against one budget and creates nothing when blocked', async () => {
     const app = await loadApp({ AUTH_RATE_LIMIT_MAX: '2' });
     const register = (email: string) =>
-      request(app).post('/api/auth/register').send({ email, password: PASSWORD, name: 'New' });
+      request(app).post('/api/auth/register').send({ email, password: PASSWORD, firstName: 'New' });
 
     await attempt(app).expect(401);
     await register('first@example.com').expect(201);

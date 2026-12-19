@@ -34,7 +34,10 @@ enum ShelfStatus {
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   email        String   @unique
+  /// Display name for credits, reviews and search. Older accounts have only this name.
   name         String
+  firstName    String?  @map("first_name")
+  lastName     String?  @map("last_name")
   passwordHash String   @map("password_hash")
   role         Role     @default(USER)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

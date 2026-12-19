@@ -1,0 +1,11 @@
+.auth-form .name-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.auth-form .field .field-error {
+  font-size: 0.9rem;
+  text-align: left;
+}

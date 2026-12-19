@@ -219,7 +219,7 @@ describe('accounts and sessions under concurrency', () => {
     const responses = await atOnce(() =>
       request(app)
         .post('/api/auth/register')
-        .send({ email: 'same@example.com', password: PASSWORD, name: 'Same' }),
+        .send({ email: 'same@example.com', password: PASSWORD, firstName: 'Same' }),
     );
 
     expect(statuses(responses)).toEqual([201, ...Array(PARALLEL - 1).fill(409)]);

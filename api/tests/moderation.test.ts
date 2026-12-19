@@ -93,7 +93,11 @@ describe('submitting a book', () => {
   });
 
   it('still registers everyone as an ordinary user', async () => {
-    const account = { email: 'new@example.com', password: 'correct-horse-battery', name: 'New' };
+    const account = {
+      email: 'new@example.com',
+      password: 'correct-horse-battery',
+      firstName: 'New',
+    };
 
     const chosen = await request(app)
       .post('/api/auth/register')

@@ -37,19 +37,21 @@ const book = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('registerSchema', () => {
-  const valid = { email: 'reader@example.com', password: 'long-enough', name: 'Reader' };
+  const valid = { email: 'reader@example.com', password: 'long-enough', firstName: 'Reader' };
 
-  it('trims and lower-cases the email and trims the name, but leaves the password alone', () => {
+  it('normalises email and names and leaves the password alone', () => {
     const parsed = registerSchema.parse({
       email: '  Reader@Example.COM ',
       password: '  spaced out  ',
-      name: '  Ada Lovelace  ',
+      firstName: '  Jose\u0301-Luis  ',
+      lastName: '  de   la Cruz  ',
     });
 
     expect(parsed).toEqual({
       email: 'reader@example.com',
       password: '  spaced out  ',
-      name: 'Ada Lovelace',
+      firstName: 'José-Luis',
+      lastName: 'de la Cruz',
     });
   });
 
@@ -87,11 +89,33 @@ describe('registerSchema', () => {
     ]);
   });
 
-  it('accepts a name of 80 characters and rejects 81 or only spaces', () => {
-    expect(accepts(registerSchema, { ...valid, name: 'n'.repeat(LIMITS.userName.max) })).toBe(true);
-    expect(rejectedPaths(registerSchema, { ...valid, name: 'n'.repeat(81) })).toEqual(['name']);
-    expect(rejectedPaths(registerSchema, { ...valid, name: '   ' })).toEqual(['name']);
+  it('requires the first name and treats a blank last name as omitted', () => {
+    for (const blank of [undefined, '', '   ']) {
+      expect(rejectedPaths(registerSchema, { ...valid, firstName: blank })).toEqual(['firstName']);
+      expect(registerSchema.parse({ ...valid, lastName: blank }).lastName).toBeUndefined();
+    }
   });
+
+  it.each(['firstName', 'lastName'] as const)(
+    'validates the length and characters of %s',
+    (key) => {
+      for (const name of [
+        '王',
+        'عَلِيّ',
+        'Anne-Marie',
+        "O'Neill",
+        'D’Angelo',
+        'n'.repeat(LIMITS.userName.max),
+      ]) {
+        expect(accepts(registerSchema, { ...valid, [key]: name }), name).toBe(true);
+      }
+      for (const name of ['n'.repeat(81), 'Jane2', '📚', '-Lee', "O''Neil", 'Ali-', 'A\nB', null]) {
+        expect(rejectedPaths(registerSchema, { ...valid, [key]: name }), String(name)).toEqual([
+          key,
+        ]);
+      }
+    },
+  );
 
   it('refuses fields it does not know, so a request cannot smuggle in a role or an id', () => {
     expect(accepts(registerSchema, { ...valid, role: 'ADMIN' })).toBe(false);
@@ -100,7 +124,9 @@ describe('registerSchema', () => {
 
   it('refuses values of the wrong type instead of converting them', () => {
     expect(rejectedPaths(registerSchema, { ...valid, password: 12345678 })).toEqual(['password']);
-    expect(rejectedPaths(registerSchema, { ...valid, name: ['Reader'] })).toEqual(['name']);
+    expect(rejectedPaths(registerSchema, { ...valid, firstName: ['Reader'] })).toEqual([
+      'firstName',
+    ]);
     expect(accepts(registerSchema, null)).toBe(false);
     expect(accepts(registerSchema, [valid])).toBe(false);
   });
