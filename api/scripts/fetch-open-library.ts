@@ -17,9 +17,9 @@ const OUTPUT = resolve(dirname(fileURLToPath(import.meta.url)), '../prisma/data/
 const BASE_URL = 'https://openlibrary.org';
 const USER_AGENT = 'book-library-seed-script/0.1 (coding exercise)';
 
-const BOOKS_PER_GENRE = 16;
+const BOOKS_PER_GENRE = 18;
 /** Fetch more than we keep: some results lack a cover or repeat another genre's. */
-const CANDIDATES_PER_GENRE = 60;
+const CANDIDATES_PER_GENRE = 90;
 const MAX_AUTHORS = 3;
 const MAX_GENRES_PER_BOOK = 3;
 const MAX_TITLE_LENGTH = 200;
