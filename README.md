@@ -1,0 +1,177 @@
+# Shelf — a book library
+
+A web application for browsing, searching and managing a shared library of books. It has a React front end and a Node API backed by PostgreSQL, and ships with 283 real books from [Open Library](https://openlibrary.org).
+
+- **Live app:** _added after deployment_
+- **Design decisions and AI usage:** [DECISIONS.md](DECISIONS.md)
+
+## What it does
+
+- Browse a library of books with covers, authors, genres, publication year and description.
+- Search by title, author or description. Results are ranked, and the last word you type matches as a prefix, so `harr` finds "Harry Potter".
+- Filter by genre, author and year range, show only the books you added, and sort by relevance, newest, title or year.
+- Create an account and sign in.
+- Add books, and edit or delete the ones you added. Administrators can edit or delete any book.
+- Works on phone, tablet and desktop.
+
+### Roles
+
+| Who   | Can do                                       |
+| ----- | -------------------------------------------- |
+| Guest | Browse, search and filter                    |
+| User  | Also add books, and edit or delete their own |
+| Admin | Also edit or delete any book                 |
+
+The rules are enforced by the API. Each book in a response carries `permissions.canEdit` and `permissions.canDelete` for the current viewer, and the UI shows controls from those flags.
+
+## Tech stack
+
+| Part                        | Tools                                                                                                          |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Front end (`web/`)          | React 19, TypeScript, Vite, React Router, TanStack Query, React Hook Form                                      |
+| API (`api/`)                | Node 26, Express 5, TypeScript, Prisma 7, PostgreSQL 17                                                        |
+| Shared contract (`shared/`) | Zod schemas and TypeScript types used by both sides                                                            |
+| Tests                       | Vitest and Supertest (API, against a real database), Vitest and Testing Library (web), Playwright (end to end) |
+| Tooling                     | npm workspaces, ESLint, Prettier, Docker Compose                                                               |
+| Hosting                     | Vercel (web), Render (API and database)                                                                        |
+
+## Run it with Docker
+
+The only requirement is Docker.
+
+```bash
+docker compose up --build
+```
+
+Then open <http://localhost:8080>. The first start builds the images, applies the database migrations and loads the starter library, which takes a minute or two.
+
+| Service    | Address                            |
+| ---------- | ---------------------------------- |
+| Web app    | <http://localhost:8080>            |
+| API        | <http://localhost:3000/api/health> |
+| PostgreSQL | `localhost:5432`                   |
+
+If a port is already in use, set `WEB_PORT`, `API_PORT` or `POSTGRES_PORT`, for example `WEB_PORT=9090 docker compose up --build`.
+
+### Starter accounts (local only)
+
+| Role  | Email               | Password             |
+| ----- | ------------------- | -------------------- |
+| Admin | `admin@example.com` | `admin-password-123` |
+| User  | `demo@example.com`  | `demo-password-123`  |
+
+The demo user owns 12 of the seeded books, so you can see the difference between your own books and other people's straight away. These passwords are defaults for local use; the hosted app uses different ones set in its environment.
+
+To start again from an empty database: `docker compose down --volumes`.
+
+## Run it for development
+
+Requires Node 26 (see `.nvmrc`) and Docker for the database.
+
+```bash
+npm install
+cp .env.example .env          # local settings; never committed
+npm run db:up                 # PostgreSQL in Docker
+npm run build -w shared       # compile the shared contract
+npm run db:deploy -w api      # apply migrations
+npm run db:seed -w api        # load the starter library (skips if books exist)
+npm run dev -w api            # API on http://localhost:3000
+npm run dev -w web            # web app on http://localhost:5173
+```
+
+The Vite dev server forwards `/api` to the API, so the browser talks to one origin exactly as it does in production.
+
+### Useful commands
+
+| Command                     | What it does                                                |
+| --------------------------- | ----------------------------------------------------------- |
+| `npm run lint`              | ESLint across the repository                                |
+| `npm run format:check`      | Prettier check                                              |
+| `npm run typecheck`         | Type-check all three packages                               |
+| `npm test`                  | API and web tests                                           |
+| `npm run build`             | Production build of all three packages                      |
+| `npm run db:migrate -w api` | Create and apply a migration after changing `schema.prisma` |
+| `npm run seed:fetch -w api` | Rebuild the seed snapshot from Open Library                 |
+
+## Tests
+
+```bash
+npm run db:up     # the API tests need PostgreSQL
+npm test
+```
+
+- **API** — integration tests send real HTTP requests to the Express app and run against a separate `library_test` database, which the test setup creates and migrates. They cover registration and login, session expiry and logout, the cross-origin check, role and ownership rules, author de-duplication, search, every filter and sort, pagination and the seed.
+- **Web** — component tests for forms, filtering and API integration, plus a Playwright journey. See `web/` for details.
+
+The API tests use a real database on purpose: the behaviour worth testing (full-text search, unique indexes, cascades, transactions) lives in PostgreSQL and would not be exercised by mocks.
+
+## Project structure
+
+```
+shared/   Zod schemas, response types and limits: the API contract in code
+api/
+  prisma/           schema, migrations, seed snapshot
+  scripts/          one-off Open Library fetch
+  src/
+    config.ts       environment variables, validated at startup
+    app.ts          Express app: middleware order and routes
+    middleware/     authentication, origin check, rate limit, error handler
+    modules/        auth, books, catalog (genres and authors)
+    lib/            errors, validation, cursor, search text helpers
+    seed/           idempotent seed
+  tests/            integration tests
+web/      React application
+docker/   Dockerfiles, nginx config, API entrypoint
+```
+
+## API
+
+All endpoints are under `/api` and exchange JSON.
+
+| Method and path           | Access         | Purpose                             |
+| ------------------------- | -------------- | ----------------------------------- |
+| `GET /api/health`         | Public         | Liveness check                      |
+| `POST /api/auth/register` | Public         | Create an account and sign in       |
+| `POST /api/auth/login`    | Public         | Sign in                             |
+| `POST /api/auth/logout`   | Public         | Sign out                            |
+| `GET /api/auth/me`        | Public         | Current user, or `null`             |
+| `GET /api/books`          | Public         | List, search, filter, sort and page |
+| `GET /api/books/:id`      | Public         | One book                            |
+| `POST /api/books`         | Signed in      | Add a book                          |
+| `PUT /api/books/:id`      | Owner or admin | Replace a book                      |
+| `DELETE /api/books/:id`   | Owner or admin | Delete a book                       |
+| `GET /api/genres`         | Public         | Genres with book counts             |
+| `GET /api/authors`        | Public         | Author suggestions                  |
+
+`GET /api/books` accepts `q`, `genres` (comma-separated slugs), `authorId`, `yearFrom`, `yearTo`, `mine`, `sort` (`relevance`, `newest`, `title`, `year`), `limit` and `cursor`. It returns `{ items, nextCursor, total }`; pass `nextCursor` back as `cursor` for the next page.
+
+Every error has the same shape:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Some fields are invalid.",
+    "details": [{ "path": "title", "message": "Title is required" }]
+  }
+}
+```
+
+## How it is built
+
+A short tour; the reasoning and trade-offs are in [DECISIONS.md](DECISIONS.md).
+
+- **One contract, two consumers.** Request schemas and response types live in `shared/`. The API validates with them and the web forms use the same schemas, so the two cannot drift.
+- **Sessions, not tokens.** Signing in creates a row in PostgreSQL and sets an `httpOnly`, `SameSite=Strict` cookie holding a random token. Only a hash of the token is stored. Signing out deletes the row.
+- **One origin.** The browser never calls the API's own address. Vite (development), nginx (Docker) and Vercel (production) each forward `/api`, so there is no CORS and the session cookie is first-party.
+- **Search in the database.** A generated `tsvector` column with a GIN index combines title, author names and description with different weights.
+- **Seed from a snapshot.** A script collected the books from Open Library once; the result is committed, so seeding is offline and repeatable. The seed only runs into an empty library.
+
+## Deployment
+
+- **API and database: Render.** [`render.yaml`](render.yaml) defines a Docker web service built from `docker/api.Dockerfile` and a managed PostgreSQL database. On each start the container applies pending migrations and then seeds if the library is empty.
+- **Web: Vercel.** Builds `web/` and rewrites `/api/*` to the Render service.
+
+Environment variables for the API are documented in [`.env.example`](.env.example) and validated in [`api/src/config.ts`](api/src/config.ts); the API refuses to start if one is missing or malformed.
+
+On Render's free plan the API sleeps after 15 minutes without traffic, so the first request after a quiet period can take about a minute.
