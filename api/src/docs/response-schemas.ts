@@ -16,6 +16,7 @@ import {
   type ListResponse,
   type ManagedUser,
   type Page,
+  type RecommendationsResponse,
   type Review,
   type ReviewReply,
   type SessionResponse,
@@ -192,6 +193,13 @@ export const responseSchemas = {
 
   BookPage: page(ref('Book')),
   BookList: list(ref('Book')),
+  RecommendationsResponse: object<RecommendationsResponse>({
+    personalised: {
+      type: 'boolean',
+      description: 'False when the list is simply popular books, for guests and new readers.',
+    },
+    items: { type: 'array', items: ref('Book') },
+  }),
   UserPage: page(ref('ManagedUser')),
   ReviewPage: page(ref('Review')),
   GenreList: list(ref('GenreWithCount')),

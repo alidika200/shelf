@@ -181,6 +181,7 @@ const TAGS = {
   moderation: 'Moderation',
   favourites: 'Favourites',
   shelves: 'Shelves',
+  recommendations: 'Recommendations',
   reviews: 'Reviews',
   catalog: 'Catalog',
   users: 'Users',
@@ -477,6 +478,36 @@ const paths: OpenApiDocument['paths'] = {
     },
   }),
 
+  '/api/books/{id}/related': pathItem({
+    get: {
+      operationId: 'listRelatedBooks',
+      tag: TAGS.recommendations,
+      summary: 'Books related to one book',
+      description:
+        '**Access: anyone.** Up to six approved books that share its authors (3 points each) or genres (1 point each), best match first.',
+      access: 'optional',
+      parameters: BOOK,
+      success: { status: 200, description: 'Related books.', schema: 'BookList' },
+      errors: { NOT_FOUND: NO_BOOK },
+    },
+  }),
+
+  '/api/recommendations': pathItem({
+    get: {
+      operationId: 'getRecommendations',
+      tag: TAGS.recommendations,
+      summary: 'Books recommended for the caller',
+      description:
+        '**Access: anyone.** Scored like related books, against everything the caller has favourited, shelved or rated 4 or 5 stars, and without the books they already know. Guests and new readers get popular books.',
+      access: 'optional',
+      success: {
+        status: 200,
+        description: 'Up to six books.',
+        schema: 'RecommendationsResponse',
+      },
+    },
+  }),
+
   '/api/shelves': pathItem({
     get: {
       operationId: 'getShelfCounts',
@@ -693,6 +724,7 @@ export const openApiDocument: OpenApiDocument = {
     { name: TAGS.moderation, description: 'Approving and rejecting suggested books.' },
     { name: TAGS.favourites, description: "The caller's private list of favourite books." },
     { name: TAGS.shelves, description: "The caller's private reading shelves." },
+    { name: TAGS.recommendations, description: 'Books to read next.' },
     { name: TAGS.reviews, description: 'Star ratings, reviews and the reply threads under them.' },
     { name: TAGS.catalog, description: 'Read-only lookups that feed filters and the book form.' },
     { name: TAGS.users, description: 'Roles, managed by admins.' },

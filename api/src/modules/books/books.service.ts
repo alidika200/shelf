@@ -149,7 +149,7 @@ function statusScopeSql(query: BookListQuery, viewer: User | undefined): Prisma.
 }
 
 /** Loads full books for ids chosen by a SQL query, keeping that query's order. */
-async function loadBooks(ids: string[], viewer: User | undefined): Promise<Book[]> {
+export async function loadBooks(ids: string[], viewer: User | undefined): Promise<Book[]> {
   const [records, stats] = await Promise.all([
     prisma.book.findMany({ where: { id: { in: ids } }, include: bookInclude(viewer) }),
     getRatingStats(ids),

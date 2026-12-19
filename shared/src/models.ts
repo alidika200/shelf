@@ -165,6 +165,13 @@ export interface ShelfCounts {
   total: number;
 }
 
+/** Body of `GET /api/recommendations`. */
+export interface RecommendationsResponse {
+  /** False when the list is simply popular books, for guests and new readers. */
+  personalised: boolean;
+  items: Book[];
+}
+
 export interface HealthResponse {
   status: 'ok';
 }

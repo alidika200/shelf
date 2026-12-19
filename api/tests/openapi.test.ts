@@ -373,6 +373,8 @@ describe('responses match the documented schemas', () => {
       'PUT /api/books/{id}/shelf',
       await agent.put(`${bookUrl}/shelf`).send({ shelf: 'READING' }),
     );
+    check('GET /api/books/{id}/related', await agent.get(`${bookUrl}/related`));
+    check('GET /api/recommendations', await request(app).get('/api/recommendations'));
     check('GET /api/shelves', await agent.get('/api/shelves'));
     check('PUT /api/books/{id}/favourite', await agent.put(`${bookUrl}/favourite`));
     check('DELETE /api/books/{id}/favourite', await agent.delete(`${bookUrl}/favourite`));
