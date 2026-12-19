@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
-import { Link, useLocation } from 'react-router';
-import { genres } from '../api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, LogOut, UserRound } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { api, changeSession, genres, session } from '../api';
 import { Loading, Problem } from './Feedback';
 
 function GenreMenu() {
@@ -23,9 +23,23 @@ function GenreMenu() {
 
 export function Header() {
   const location = useLocation();
-  const [menu, setMenu] = useState<'genres' | null>(null);
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const { data: user } = useQuery(session);
+  const [menu, setMenu] = useState<'account' | 'genres' | null>(null);
   const header = useRef<HTMLElement>(null);
+  const onAuthPage = ['/register', '/login'].includes(location.pathname);
   const mine = new URLSearchParams(location.search).get('mine') === 'true';
+  const authState = onAuthPage ? location.state : { returnTo: location.pathname + location.search };
+  const logout = useMutation({
+    mutationFn: api.logout,
+    onSuccess: () => {
+      setMenu(null);
+      changeSession(client, null);
+      navigate('/', { replace: true });
+    },
+  });
+
   useEffect(() => setMenu(null), [location]);
   useEffect(() => {
     if (!menu) return;
@@ -78,7 +92,54 @@ export function Header() {
               </div>
             )}
           </div>
+          {user && (
+            <Link className="nav-link" aria-current={mine ? 'page' : undefined} to="/?mine=true">
+              My books
+            </Link>
+          )}
         </nav>
+        <div className="account">
+          {user ? (
+            <>
+              <div className="drop" data-menu="account">
+                <button
+                  className="account-toggle"
+                  aria-label="Account menu"
+                  aria-expanded={menu === 'account'}
+                  onClick={() => setMenu(menu === 'account' ? null : 'account')}
+                >
+                  <span>{user.name.trim().slice(0, 1).toUpperCase() || <UserRound />}</span>
+                  <ChevronDown size={15} />
+                </button>
+                {menu === 'account' && (
+                  <div className="popover user-menu">
+                    <strong>{user.name}</strong>
+                    <small>{user.role === 'ADMIN' ? 'Administrator' : 'Contributor'}</small>
+                    <Link to="/?mine=true">My books</Link>
+                    <button disabled={logout.isPending} onClick={() => logout.mutate()}>
+                      <LogOut size={16} />
+                      Sign out
+                    </button>
+                    {logout.isError && (
+                      <p className="field-error" role="alert">
+                        Couldn’t sign out. Try again.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <Link className="nav-link" to="/login" state={authState}>
+                Sign in
+              </Link>
+              <Link className="button primary" to="/register" state={authState}>
+                Create account
+              </Link>
+            </>
+          )}
+        </div>
       </div>
     </header>
   );

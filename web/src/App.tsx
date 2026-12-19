@@ -1,9 +1,11 @@
-import { Suspense } from 'react';
+import { lazy, Suspense } from 'react';
 import { Outlet, ScrollRestoration, type RouteObject } from 'react-router';
 import { Header } from './components/Header';
 import { Loading, Missing } from './components/Feedback';
 import { Catalog } from './catalog/Catalog';
 import { BookDetails } from './books/BookDetails';
+
+const AuthPage = lazy(() => import('./AuthPage'));
 
 function App() {
   return (
@@ -34,6 +36,8 @@ export const routes: RouteObject[] = [
     ),
     children: [
       { index: true, Component: Catalog },
+      { path: 'login', element: <AuthPage mode="login" /> },
+      { path: 'register', element: <AuthPage mode="register" /> },
       { path: 'books/:id', Component: BookDetails },
       { path: '*', Component: Missing },
     ],

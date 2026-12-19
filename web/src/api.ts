@@ -1,5 +1,14 @@
 import { QueryClient, queryOptions } from '@tanstack/react-query';
-import type { ApiError, Author, Book, GenreWithCount, Page, User } from '@book-library/shared';
+import type {
+  ApiError,
+  Author,
+  Book,
+  GenreWithCount,
+  Page,
+  User,
+  LoginInput,
+  RegisterInput,
+} from '@book-library/shared';
 
 export class RequestError extends Error {
   constructor(
@@ -27,6 +36,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  login: (input: LoginInput) =>
+    request<{ user: User }>('auth/login', { method: 'POST', body: JSON.stringify(input) }),
+  register: (input: RegisterInput) =>
+    request<{ user: User }>('auth/register', { method: 'POST', body: JSON.stringify(input) }),
+  logout: () => request<void>('auth/logout', { method: 'POST' }),
   books: (filters: string, cursor: string | null, signal: AbortSignal) => {
     const params = new URLSearchParams(filters);
     if (cursor) params.set('cursor', cursor);
@@ -75,6 +89,12 @@ export function createQueryClient() {
       },
     },
   });
+}
+
+export function changeSession(client: QueryClient, user: User | null) {
+  void client.cancelQueries({ queryKey: session.queryKey });
+  client.setQueryData(session.queryKey, user);
+  client.removeQueries({ queryKey: ['books'] });
 }
 
 export function errorText(error: unknown) {

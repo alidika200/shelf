@@ -234,6 +234,9 @@ export function Catalog() {
         ) : needsLogin ? (
           <div className="empty">
             <h3>Sign in to see the books you’ve added.</h3>
+            <Link className="button primary" to="/login" state={{ returnTo: `/?${params}` }}>
+              Sign in
+            </Link>
           </div>
         ) : (
           <>
