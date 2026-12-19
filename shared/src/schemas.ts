@@ -33,6 +33,7 @@ export const LIMITS = {
   pageSize: { min: 1, max: 60, default: 24 },
   authorSuggestions: { min: 1, max: 50, default: 10 },
   collectionName: { max: 50 },
+  likedGenres: { max: 5 },
   collectionsPerUser: { max: 50 },
   rejectionReason: { max: 500 },
 } as const;
@@ -144,6 +145,13 @@ export const rejectBookSchema = z.strictObject({
       `Reason must be at most ${LIMITS.rejectionReason.max} characters`,
     )
     .optional(),
+});
+
+/** Body of `PUT /api/preferences`: the complete list of genres the reader likes. */
+export const preferencesInputSchema = z.strictObject({
+  genreIds: z
+    .array(z.uuid('Unknown genre'))
+    .max(LIMITS.likedGenres.max, `Choose at most ${LIMITS.likedGenres.max} genres`),
 });
 
 /** Body of `POST /api/collections` and `PUT /api/collections/:id`. */
@@ -300,6 +308,7 @@ export type ReviewInput = z.input<typeof reviewInputSchema>;
 export type ReplyInput = z.input<typeof replyInputSchema>;
 export type RejectBookInput = z.input<typeof rejectBookSchema>;
 export type ShelfInput = z.input<typeof shelfInputSchema>;
+export type PreferencesInput = z.input<typeof preferencesInputSchema>;
 export type CollectionInput = z.input<typeof collectionInputSchema>;
 export type BookCollectionsInput = z.input<typeof bookCollectionsInputSchema>;
 export type UserRoleInput = z.input<typeof userRoleInputSchema>;

@@ -8,6 +8,7 @@ import {
   ERROR_STATUS,
   LIMITS,
   loginSchema,
+  preferencesInputSchema,
   registerSchema,
   rejectBookSchema,
   replyInputSchema,
@@ -572,13 +573,34 @@ const paths: OpenApiDocument['paths'] = {
       tag: TAGS.recommendations,
       summary: 'Books recommended for the caller',
       description:
-        '**Access: anyone.** Scored like related books, against everything the caller has favourited, shelved or rated 4 or 5 stars, and without the books they already know. Guests and new readers get popular books.',
+        '**Access: anyone.** Scored like related books, against the genres the caller chose and everything they have favourited, shelved or rated 4 or 5 stars, without the books they already know and with at most two by one author. Personal once the caller has chosen a genre or likes three books; until then, and for guests, it lists popular books.',
       access: 'optional',
       success: {
         status: 200,
         description: 'Up to six books.',
         schema: 'RecommendationsResponse',
       },
+    },
+  }),
+
+  '/api/preferences': pathItem({
+    get: {
+      operationId: 'getPreferences',
+      tag: TAGS.recommendations,
+      summary: 'Genres the caller likes',
+      description: '**Access: signed in.**',
+      access: 'session',
+      success: { status: 200, description: 'The chosen genres.', schema: 'Preferences' },
+    },
+    put: {
+      operationId: 'setPreferences',
+      tag: TAGS.recommendations,
+      summary: 'Choose the genres the caller likes',
+      description: `**Access: signed in.** Takes the complete list, at most ${LIMITS.likedGenres.max}. Recommendations use it at once.`,
+      access: 'session',
+      body: requestSchema(preferencesInputSchema),
+      success: { status: 200, description: 'The chosen genres.', schema: 'Preferences' },
+      errors: { VALIDATION_ERROR: 'An id is not a genre.' },
     },
   }),
 

@@ -47,6 +47,7 @@ model User {
   reviewReplies ReviewReply[]
   shelfEntries  ShelfEntry[]
   collections   Collection[]
+  likedGenres   GenrePreference[]
 
   @@map("users")
 }
@@ -131,6 +132,7 @@ model Genre {
   slug String @unique
 
   books BookGenre[]
+  likedBy GenrePreference[]
 
   @@map("genres")
 }
@@ -269,4 +271,18 @@ model CollectionBook {
   @@id([collectionId, bookId])
   @@index([userId, bookId])
   @@map("collection_books")
+}
+
+/// A genre a reader said they like, so recommendations can start before they
+/// have added any books.
+model GenrePreference {
+  userId  String @map("user_id") @db.Uuid
+  genreId String @map("genre_id") @db.Uuid
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  genre Genre @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([userId, genreId])
+  @@index([genreId])
+  @@map("genre_preferences")
 }

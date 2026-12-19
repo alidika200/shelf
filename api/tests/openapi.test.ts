@@ -374,6 +374,12 @@ describe('responses match the documented schemas', () => {
       await agent.put(`${bookUrl}/shelf`).send({ shelf: 'READING' }),
     );
     check('GET /api/books/{id}/related', await agent.get(`${bookUrl}/related`));
+    check(
+      'PUT /api/preferences',
+      await agent.put('/api/preferences').send({ genreIds: [fantasy!.id] }),
+    );
+    check('GET /api/preferences', await agent.get('/api/preferences'));
+    check('GET /api/recommendations', await reader.agent.get('/api/recommendations'));
     check('GET /api/recommendations', await request(app).get('/api/recommendations'));
     check('GET /api/shelves', await agent.get('/api/shelves'));
     const collection = await agent.post('/api/collections').send({ name: 'Summer' });

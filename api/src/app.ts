@@ -11,6 +11,7 @@ import { noStore, verifyOrigin } from './middleware/security.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { booksRouter } from './modules/books/books.routes.js';
 import { authorsRouter, genresRouter } from './modules/catalog/catalog.routes.js';
+import { preferencesRouter } from './modules/preferences/preferences.routes.js';
 import {
   recommendationsRouter,
   relatedBooksRouter,
@@ -62,6 +63,7 @@ export function createApp(): Express {
   app.use('/api/shelves', shelvesRouter);
   app.use('/api/collections', collectionsRouter);
   app.use('/api/recommendations', recommendationsRouter);
+  app.use('/api/preferences', preferencesRouter);
   app.use('/api/users', usersRouter);
 
   app.use(routeNotFound);

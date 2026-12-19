@@ -69,31 +69,88 @@ describe('GET /api/books/:id/related', () => {
   });
 });
 
+/** Likes the given books by favouriting them. */
+const like = async (
+  agent: Awaited<ReturnType<typeof library>>['reader']['agent'],
+  books: Book[],
+) => {
+  for (const book of books) await agent.put(`/api/books/${book.id}/favourite`).expect(200);
+};
+
 describe('GET /api/recommendations', () => {
-  it.each([
-    ['a favourite', (id: string) => [`/api/books/${id}/favourite`, {}] as const],
-    ['a shelved book', (id: string) => [`/api/books/${id}/shelf`, { shelf: 'READ' }] as const],
-    ['a 4-star review', (id: string) => [`/api/books/${id}/reviews/mine`, { rating: 4 }] as const],
-  ])('learns from %s and does not recommend it back', async (_what, action) => {
-    const { reader, earthsea } = await library();
-    const [url, body] = action(earthsea.id);
-    await reader.agent.put(url).send(body).expect(200);
+  it('starts once a reader likes three books, counting down until then', async () => {
+    const { reader, earthsea, hobbit, rome } = await library();
+    const ask = async () => (await reader.agent.get('/api/recommendations').expect(200)).body;
 
-    const response = await reader.agent.get('/api/recommendations').expect(200);
+    expect(await ask()).toMatchObject({ personalised: false, booksNeeded: 3 });
+    await like(reader.agent, [hobbit, rome]);
+    expect(await ask()).toMatchObject({ personalised: false, booksNeeded: 1 });
+    await like(reader.agent, [earthsea]);
 
-    expect(response.body.personalised).toBe(true);
-    expect(titles(response)).toEqual(['Tehanu', 'The Dispossessed', 'The Hobbit']);
+    const response = await ask();
+    expect(response).toMatchObject({ personalised: true, booksNeeded: 0 });
+    // Same author and a genre shared with two liked books, then the same author.
+    expect(response.items.map((book: Book) => book.title)).toEqual(['Tehanu', 'The Dispossessed']);
+    expect(response.reasons).toEqual({
+      [response.items[0].id]: { type: 'author', name: 'Ursula K. Le Guin' },
+      [response.items[1].id]: { type: 'author', name: 'Ursula K. Le Guin' },
+    });
   });
 
-  it('does not recommend more of what the reader rated poorly, even if it is on a shelf', async () => {
-    const { reader, earthsea } = await library();
+  it('counts favourites, shelved books and reviews of 4 or more, but not poor ratings', async () => {
+    const { reader, earthsea, hobbit, rome, tehanu } = await library();
+    const needed = async () =>
+      (await reader.agent.get('/api/recommendations').expect(200)).body.booksNeeded;
+
     await reader.agent.put(`/api/books/${earthsea.id}/shelf`).send({ shelf: 'READ' });
-    await reader.agent.put(`/api/books/${earthsea.id}/reviews/mine`).send({ rating: 2 });
+    expect(await needed()).toBe(2);
+    await reader.agent.put(`/api/books/${hobbit.id}/reviews/mine`).send({ rating: 4 });
+    expect(await needed()).toBe(1);
+    await reader.agent.put(`/api/books/${rome.id}/reviews/mine`).send({ rating: 2 });
+    expect(await needed()).toBe(1);
+    // Disliking a shelved book takes it out of the count again.
+    await reader.agent.put(`/api/books/${earthsea.id}/reviews/mine`).send({ rating: 1 });
+    expect(await needed()).toBe(2);
+    await like(reader.agent, [tehanu]);
+    expect(await needed()).toBe(1);
+  });
 
-    const response = await reader.agent.get('/api/recommendations');
+  it('starts at once for a reader who chose a genre, and explains why', async () => {
+    const { reader, fantasy } = await library();
+    await reader.agent
+      .put('/api/preferences')
+      .send({ genreIds: [fantasy.id] })
+      .expect(200);
 
-    expect(response.body.personalised).toBe(false);
-    expect(titles(response)).not.toContain('Earthsea');
+    const { body } = await reader.agent.get('/api/recommendations').expect(200);
+
+    expect(body.personalised).toBe(true);
+    expect(body.items.map((book: Book) => book.title).sort()).toEqual([
+      'Earthsea',
+      'Tehanu',
+      'The Hobbit',
+    ]);
+    expect(Object.values(body.reasons)).toEqual(Array(3).fill({ type: 'genre', name: 'Fantasy' }));
+  });
+
+  it('holds at most two books by one author', async () => {
+    const { admin, reader, fantasy } = await library();
+    for (const title of ['Lavinia', 'Gifts', 'Voices']) {
+      await admin.agent
+        .post('/api/books')
+        .send(bookInput({ title, genreIds: [fantasy.id] })) // also by Ursula K. Le Guin
+        .expect(201);
+    }
+    await reader.agent
+      .put('/api/preferences')
+      .send({ genreIds: [fantasy.id] })
+      .expect(200);
+
+    const { body } = await reader.agent.get('/api/recommendations');
+
+    const authors = body.items.map((book: Book) => book.authors[0]!.name);
+    expect(authors.filter((name: string) => name === 'Ursula K. Le Guin')).toHaveLength(2);
+    expect(authors).toContain('J. R. R. Tolkien');
   });
 
   it('offers popular books to guests and new readers, best rated first', async () => {
@@ -104,17 +161,49 @@ describe('GET /api/recommendations', () => {
       const response = await client.get('/api/recommendations').expect(200);
       expect(response.body.personalised).toBe(false);
       expect(titles(response)[0]).toBe('Rome');
-      expect(titles(response)).toHaveLength(5);
+      expect(response.body.reasons[rome.id]).toEqual({ type: 'popular', name: null });
     }
+    expect((await request(app).get('/api/recommendations')).body.booksNeeded).toBe(0);
   });
 
   it('keeps one reader’s taste out of another reader’s list', async () => {
-    const { reader, earthsea } = await library();
+    const { reader, fantasy } = await library();
     const other = await signedInAgent('other@example.com');
-    await reader.agent.put(`/api/books/${earthsea.id}/favourite`).expect(200);
+    await reader.agent
+      .put('/api/preferences')
+      .send({ genreIds: [fantasy.id] })
+      .expect(200);
 
     const response = await other.agent.get('/api/recommendations');
 
     expect(response.body.personalised).toBe(false);
+    expect((await other.agent.get('/api/preferences')).body).toEqual({ genreIds: [] });
+  });
+});
+
+describe('/api/preferences', () => {
+  it('replaces the whole list, and an empty list clears it', async () => {
+    const { reader } = await library();
+    const [poetry, horror] = await createGenres('Poetry', 'Horror');
+    const save = (...genreIds: string[]) => reader.agent.put('/api/preferences').send({ genreIds });
+
+    expect((await reader.agent.get('/api/preferences')).body).toEqual({ genreIds: [] });
+    await save(poetry!.id, poetry!.id).expect(200);
+    expect((await save(horror!.id).expect(200)).body).toEqual({ genreIds: [horror!.id] });
+    expect((await save().expect(200)).body).toEqual({ genreIds: [] });
+  });
+
+  it('rejects unknown genres, more than five, and guests', async () => {
+    const { reader, fantasy } = await library();
+    const unknown = '3f2b6c1e-8a4d-4c2b-9f1e-2d3c4b5a6f70';
+    const send = (genreIds: string[]) => reader.agent.put('/api/preferences').send({ genreIds });
+
+    const response = await send([fantasy.id, unknown]);
+    expect(response.status).toBe(400);
+    expect(response.body.error.details[0].path).toBe('genreIds.1');
+    await send(Array(6).fill(fantasy.id)).expect(400);
+    await request(app).get('/api/preferences').expect(401);
+    await request(app).put('/api/preferences').send({ genreIds: [] }).expect(401);
+    expect((await reader.agent.get('/api/preferences')).body).toEqual({ genreIds: [] });
   });
 });

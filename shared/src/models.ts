@@ -188,6 +188,21 @@ export interface RecommendationsResponse {
   /** False when the list is simply popular books, for guests and new readers. */
   personalised: boolean;
   items: Book[];
+  /** Why each book is in the list, by book id. */
+  reasons: Record<string, RecommendationReason>;
+  /** Books the viewer still has to like before the list becomes personal. */
+  booksNeeded: number;
+}
+
+export interface RecommendationReason {
+  type: 'author' | 'genre' | 'popular';
+  /** The author or genre the viewer likes; null for a popular book. */
+  name: string | null;
+}
+
+/** Body of `GET` and `PUT /api/preferences`. */
+export interface Preferences {
+  genreIds: string[];
 }
 
 export interface HealthResponse {

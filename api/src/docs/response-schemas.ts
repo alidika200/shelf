@@ -19,6 +19,8 @@ import {
   type ListResponse,
   type ManagedUser,
   type Page,
+  type Preferences,
+  type RecommendationReason,
   type RecommendationsResponse,
   type Review,
   type ReviewReply,
@@ -212,13 +214,29 @@ export const responseSchemas = {
   }),
 
   BookList: list(ref('Book')),
+  RecommendationReason: object<RecommendationReason>({
+    type: { type: 'string', enum: ['author', 'genre', 'popular'] },
+    name: { ...nullable(string), description: 'The author or genre the caller likes.' },
+  }),
+
   RecommendationsResponse: object<RecommendationsResponse>({
     personalised: {
       type: 'boolean',
       description: 'False when the list is simply popular books, for guests and new readers.',
     },
     items: { type: 'array', items: ref('Book') },
+    reasons: {
+      type: 'object',
+      additionalProperties: ref('RecommendationReason'),
+      description: 'Why each book is in the list, by book id.',
+    },
+    booksNeeded: {
+      ...count,
+      description: 'Books the caller still has to like before the list becomes personal.',
+    },
   }),
+
+  Preferences: object<Preferences>({ genreIds: { type: 'array', items: uuid } }),
   UserPage: page(ref('ManagedUser')),
   ReviewPage: page(ref('Review')),
   GenreList: list(ref('GenreWithCount')),
