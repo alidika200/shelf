@@ -72,6 +72,17 @@ function openPage(path: string, user: User | null = null) {
   return { router, interact: userEvent.setup() };
 }
 
+async function chooseStatus(
+  interact: ReturnType<typeof userEvent.setup>,
+  trigger: HTMLElement,
+  choice: string,
+) {
+  await interact.click(trigger);
+  const dialog = await screen.findByRole('dialog');
+  await interact.click(within(dialog).getByRole('button', { name: choice }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+}
+
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('scrollTo', vi.fn());
@@ -84,7 +95,10 @@ beforeEach(() => {
       case '/api/books':
         return Response.json(page);
       case '/api/recommendations':
-        return Response.json({ personalised: false, items: [] });
+        return Response.json({ personalised: false, items: [], reasons: {}, booksNeeded: 3 });
+      case '/api/preferences':
+        return Response.json({ genreIds: [] });
+      case '/api/collections':
       case `/api/books/${book.id}/related`:
       case '/api/books/similar':
         return Response.json({ items: [] });
@@ -136,7 +150,7 @@ it('shows discovery picks once and keeps the route home through related books', 
   const picks = await screen.findByRole('region', { name: 'Discover something new' });
   await screen.findByRole('link', { name: /Silas Marner/ });
   expect(screen.getAllByRole('link', { name: /Middlemarch/ })).toHaveLength(1);
-  expect(within(picks).queryByRole('combobox')).not.toBeInTheDocument();
+  expect(within(picks).queryByRole('button', { name: /Add to my books/ })).not.toBeInTheDocument();
   await interact.click(within(picks).getByRole('link'));
   const related = await screen.findByRole('region', { name: 'You might also like' });
   await interact.click(within(related).getByRole('link', { name: /Silas Marner/ }));
@@ -150,10 +164,20 @@ it('refreshes personal picks after shelving a book and forgets them on sign-out'
   let shelved = false;
   let signedIn = true;
   fetchMock.mockImplementation(async (url) => {
-    if (url === '/api/books') return Response.json(page);
+    if (url === '/api/collections') return Response.json({ items: [] });
+    if (url === '/api/books')
+      return Response.json({
+        ...page,
+        items: [{ ...otherBook, myShelf: shelved ? 'READING' : null }],
+      });
     if (url === '/api/recommendations') {
       if (!signedIn) return Response.json({ personalised: false, items: [book] });
-      return Response.json({ personalised: shelved, items: [shelved ? book : otherBook] });
+      return Response.json({
+        personalised: shelved,
+        items: [shelved ? book : otherBook],
+        booksNeeded: shelved ? 0 : 1,
+        reasons: { [book.id]: { type: 'author', name: 'George Eliot' } },
+      });
     }
     if (url === `/api/books/${otherBook.id}/shelf`) {
       shelved = true;
@@ -166,15 +190,21 @@ it('refreshes personal picks after shelving a book and forgets them on sign-out'
     throw new Error(`Unexpected request to ${url}`);
   });
   const { interact } = openPage('/', reader);
-  const initial = await screen.findByRole('region', { name: 'Discover something new' });
-  await interact.selectOptions(within(initial).getByRole('combobox'), 'READING');
   const personal = await screen.findByRole('region', { name: 'Recommended for you' });
-  expect(within(personal).getByRole('link', { name: /Middlemarch/ })).toBeVisible();
-  expect(screen.queryByRole('link', { name: /Silas Marner/ })).not.toBeInTheDocument();
+  expect(within(personal).getByText(/1 more book and/)).toBeVisible();
+  expect(within(personal).queryByRole('list')).not.toBeInTheDocument();
+  await chooseStatus(
+    interact,
+    await screen.findByRole('button', { name: 'Add to my books for Silas Marner' }),
+    'Reading',
+  );
+  expect(await within(personal).findByRole('link', { name: /Middlemarch/ })).toBeVisible();
+  expect(within(personal).getByText('More by George Eliot')).toBeVisible();
+  expect(within(personal).queryByRole('link', { name: /Silas Marner/ })).not.toBeInTheDocument();
   await interact.click(screen.getByRole('button', { name: 'Account menu' }));
   await interact.click(screen.getByRole('button', { name: 'Sign out' }));
   const guest = await screen.findByRole('region', { name: 'Discover something new' });
-  expect(within(guest).queryByRole('combobox')).not.toBeInTheDocument();
+  expect(within(guest).queryByRole('button', { name: /Add to my books/ })).not.toBeInTheDocument();
   expect(screen.queryByText('Recommended for you')).not.toBeInTheDocument();
 });
 
@@ -256,15 +286,15 @@ it('asks a guest to sign in before requesting private favourites', async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it('keeps shelf data private, even through direct links', async () => {
+it('keeps reading data private and preserves the tab on a legacy link', async () => {
   const { router } = openPage('/shelves?shelf=reading');
   await screen.findByLabelText('Email address');
-  expect(router.state.location.state).toEqual({ returnTo: '/shelves?shelf=reading' });
-  expect(screen.queryByRole('link', { name: 'My shelves' })).not.toBeInTheDocument();
+  expect(router.state.location.state).toEqual({ returnTo: '/my-books?tab=reading' });
+  expect(screen.queryByRole('link', { name: 'My books' })).not.toBeInTheDocument();
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it('moves a book between private shelves, refreshes counts and removes it independently of favourites', async () => {
+it('changes the reading status, refreshes counts and removes a book independently of favourites', async () => {
   let shelf: ShelfStatus | null = 'WANT_TO_READ';
   const endpoint = `/api/books/${book.id}/shelf`;
   fetchMock.mockImplementation(async (url, init) => {
@@ -272,6 +302,7 @@ it('moves a book between private shelves, refreshes counts and removes it indepe
       shelf = init?.method === 'DELETE' ? null : JSON.parse(String(init?.body)).shelf;
       return Response.json({ shelf });
     }
+    if (url === '/api/collections') return Response.json({ items: [] });
     if (url === '/api/shelves') {
       return Response.json({
         wantToRead: Number(shelf === 'WANT_TO_READ'),
@@ -287,9 +318,10 @@ it('moves a book between private shelves, refreshes counts and removes it indepe
     return Response.json({ items, total: items.length, nextCursor: null });
   });
   const { interact } = openPage('/shelves?shelf=want-to-read', reader);
-  const picker = () => screen.findByRole('combobox', { name: 'Reading shelf for Middlemarch' });
-  await interact.selectOptions(await picker(), 'READING');
-  expect(await screen.findByText('No books on this shelf yet')).toBeVisible();
+  const picker = (label: string) =>
+    screen.findByRole('button', { name: label + ' for Middlemarch' });
+  await chooseStatus(interact, await picker('Want to read'), 'Reading');
+  expect(await screen.findByText('No books here yet')).toBeVisible();
   expect(fetchMock).toHaveBeenCalledWith(
     endpoint,
     expect.objectContaining({
@@ -298,13 +330,13 @@ it('moves a book between private shelves, refreshes counts and removes it indepe
     }),
   );
   await interact.click(await screen.findByRole('link', { name: 'Reading 1' }));
-  expect(await picker()).toHaveValue('READING');
+  expect(await picker('Reading')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Favourite Middlemarch' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await interact.selectOptions(await picker(), '');
-  await screen.findByRole('link', { name: 'All books 0' });
+  await chooseStatus(interact, await picker('Reading'), 'Remove from My books');
+  await screen.findByRole('link', { name: 'All 0' });
   expect(fetchMock).toHaveBeenCalledWith(endpoint, expect.objectContaining({ method: 'DELETE' }));
   expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/favourite'))).toBe(false);
 });
@@ -312,12 +344,119 @@ it('moves a book between private shelves, refreshes counts and removes it indepe
 it('retains the original reading status after a failed shelf update', async () => {
   fetchMock.mockResolvedValueOnce(Response.json({ ...book, myShelf: 'READ' }));
   const { interact } = openPage(`/books/${book.id}`, reader);
-  const shelf = await screen.findByRole('combobox', { name: 'Reading shelf for Middlemarch' });
+  const trigger = await screen.findByRole('button', { name: 'Read for Middlemarch' });
+  await interact.click(trigger);
+  await screen.findByLabelText('New collection');
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
-  await interact.selectOptions(shelf, 'READING');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t update your shelf');
-  expect(shelf).toHaveValue('READ');
-  expect(shelf).toBeEnabled();
+  await interact.click(screen.getByRole('button', { name: 'Reading' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t update My books');
+  expect(screen.getByRole('button', { name: 'Read', pressed: true })).toBeEnabled();
+  expect(trigger).toHaveTextContent('Read');
+});
+
+it('opens legacy contributions in My suggestions and keeps all three tabs private', async () => {
+  fetchMock.mockImplementation(async (url) => {
+    if (url === '/api/books?mine=true&status=rejected')
+      return Response.json({
+        ...page,
+        items: [
+          {
+            ...book,
+            status: 'REJECTED',
+            rejectionReason: 'Please include the year.',
+            permissions: { canEdit: true, canDelete: true, canReview: false },
+          },
+        ],
+      });
+    return Response.json({ items: [], total: 0, nextCursor: null });
+  });
+  const { router, interact } = openPage('/library?mine=true', reader);
+  expect(await screen.findByRole('heading', { name: 'My suggestions' })).toBeVisible();
+  expect(router.state.location.pathname).toBe('/my-suggestions');
+  await screen.findByText('No suggestions are waiting for review.');
+  await interact.click(screen.getByRole('link', { name: 'Approved' }));
+  await screen.findByText('No approved suggestions.');
+  await interact.click(screen.getByRole('link', { name: 'Rejected' }));
+  expect(await screen.findByText('Please include the year.')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Edit and resubmit' })).toHaveAttribute(
+    'href',
+    `/books/${book.id}/edit`,
+  );
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(
+    ['pending', 'approved', 'rejected'].map((status) => '/api/books?mine=true&status=' + status),
+  );
+});
+
+it('retries a failed membership update with the full selection without creating a duplicate collection', async () => {
+  const current = { id: 'current', name: 'Classics' };
+  const newGroup = { id: 'new', name: 'Book club' };
+  const groups = [current];
+  const reading = { ...book, myShelf: 'READING', myCollections: [current] };
+  const endpoint = `/api/books/${book.id}/collections`;
+  let failed = false;
+  fetchMock.mockImplementation(async (url, init) => {
+    if (url === '/api/books') return Response.json({ ...page, items: [reading] });
+    if (url === '/api/collections' && init?.method === 'POST') {
+      groups.push(newGroup);
+      return Response.json(newGroup, { status: 201 });
+    }
+    if (url === '/api/collections')
+      return Response.json({ items: groups.map((group) => ({ ...group, bookCount: 1 })) });
+    if (url === endpoint && !failed) {
+      failed = true;
+      return new Response(null, { status: 503 });
+    }
+    if (url === endpoint) return Response.json({ shelf: 'READING', collections: groups });
+    throw new Error(`Unexpected request to ${url}`);
+  });
+  const { interact } = openPage('/library', reader);
+  await interact.click(await screen.findByRole('button', { name: 'Reading for Middlemarch' }));
+  await interact.type(await screen.findByLabelText('New collection'), newGroup.name);
+  await interact.click(screen.getByRole('button', { name: 'Create and add' }));
+  await screen.findByRole('alert');
+  for (const group of groups)
+    expect(screen.getByRole('checkbox', { name: group.name })).toBeChecked();
+  await interact.click(screen.getByRole('button', { name: 'Save collections' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
+  const updates = fetchMock.mock.calls.filter(([url]) => url === endpoint);
+  expect(updates).toHaveLength(2);
+  for (const [, init] of updates)
+    expect(init).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({ collectionIds: ['current', 'new'] }),
+    });
+});
+
+it('preserves the name and the selected filter when a collection rename conflicts', async () => {
+  const id = 'classics';
+  const error = 'You already have a collection with this name.';
+  fetchMock.mockImplementation(async (url, init) => {
+    if (url === '/api/collections')
+      return Response.json({ items: [{ id, name: 'Classics', bookCount: 1 }] });
+    if (url === '/api/shelves')
+      return Response.json({ total: 1, read: 1, reading: 0, wantToRead: 0 });
+    if (init?.method === 'PUT')
+      return Response.json({ error: { code: 'NAME_TAKEN', message: error } }, { status: 409 });
+    return Response.json(page);
+  });
+  const { interact, router } = openPage('/my-books?tab=read&collection=classics', reader);
+  await interact.click(await screen.findByRole('button', { name: 'Rename' }));
+  const name = screen.getByRole('textbox', { name: 'Collection name' });
+  await interact.clear(name);
+  await interact.type(name, 'Book club');
+  await interact.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(error);
+  expect(name).toHaveValue('Book club');
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/books?shelf=read&collection=classics',
+    expect.anything(),
+  );
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/collections/classics',
+    expect.objectContaining({ method: 'PUT', body: JSON.stringify({ name: 'Book club' }) }),
+  );
+  expect(router.state.location.search).toBe('?tab=read&collection=classics');
 });
 
 it.each([reader, volunteer])(
@@ -378,6 +517,7 @@ it('shows similar titles after typing settles and keeps the draft when shelving 
       return Response.json({ shelf: 'READ' });
     }
     if (input === '/api/genres') return Response.json({ items: [fiction] });
+    if (input === '/api/collections') return Response.json({ items: [] });
     if (input !== url || init?.method) throw new Error('Unexpected book operation');
     return Response.json({ items: [{ ...book, myShelf: saved ? 'READ' : null }] });
   });
@@ -386,8 +526,12 @@ it('shows similar titles after typing settles and keeps the draft when shelving 
   expect(fetchMock).not.toHaveBeenCalledWith(url, expect.anything());
   const hint = await screen.findByRole('region', { name: 'Is it one of these?' });
   expect(within(hint).getByRole('link')).toHaveAttribute('href', `/books/${book.id}`);
-  await interact.selectOptions(within(hint).getByRole('combobox'), 'READ');
-  await waitFor(() => expect(within(hint).getByRole('combobox')).toBeEnabled());
+  await chooseStatus(
+    interact,
+    within(hint).getByRole('button', { name: 'Add to my books for Middlemarch' }),
+    'Read',
+  );
+  expect(await within(hint).findByRole('button', { name: 'Read for Middlemarch' })).toBeEnabled();
   expect(saved).toBe(true);
   expect(title).toHaveValue(' Middle March ');
   expect(screen.getByRole('button', { name: 'Suggest a book' })).toBeEnabled();
@@ -404,6 +548,9 @@ it('saves a book from the catalog and removes it from the favourites list on the
       return Response.json({ isFavourite: saved });
     }
     const item = { ...book, isFavourite: saved };
+    if (url === '/api/collections') return Response.json({ items: [] });
+    if (url === '/api/shelves')
+      return Response.json({ total: 0, reading: 0, read: 0, wantToRead: 0 });
     if (url === `/api/books/${book.id}`) return Response.json(item);
     if (url === `/api/books/${book.id}/related`) return Response.json({ items: [] });
     const items = url === '/api/books?favourites=true' && !saved ? [] : [item];
@@ -415,17 +562,17 @@ it('saves a book from the catalog and removes it from the favourites list on the
   await interact.click(await toggle(false));
   await toggle(true);
   expect(fetchMock).toHaveBeenCalledWith(endpoint, expect.objectContaining({ method: 'PUT' }));
-  await interact.click(screen.getByRole('link', { name: 'Favourites' }));
-  expect(await screen.findByRole('heading', { name: /My favourites\s*1/ })).toBeVisible();
+  await interact.click(screen.getByRole('link', { name: 'My books' }));
+  await interact.click(await screen.findByRole('link', { name: 'Favourites 1' }));
   expect(fetchMock).toHaveBeenCalledWith('/api/books?favourites=true', expect.anything());
   await interact.click(await screen.findByRole('link', { name: /Middlemarch/ }));
   await screen.findByRole('heading', { level: 1, name: book.title });
   await interact.click(await toggle(true));
   await toggle(false);
   expect(fetchMock).toHaveBeenCalledWith(endpoint, expect.objectContaining({ method: 'DELETE' }));
-  await interact.click(screen.getByRole('link', { name: 'Back to library' }));
+  await interact.click(screen.getByRole('link', { name: 'Back to my books' }));
   expect(await screen.findByRole('heading', { name: 'No favourites yet' })).toBeVisible();
-  expect(screen.getByRole('heading', { name: /My favourites/ })).toHaveTextContent('0');
+  expect(screen.getByRole('link', { name: 'Favourites 0' })).toBeVisible();
 });
 
 it('keeps the original favourite state if a save fails', async () => {
@@ -480,6 +627,105 @@ it('restores a protected route after signing in and refreshes the account contro
   expect(await screen.findByLabelText('Title')).toBeVisible();
   expect(router.state.location.pathname).toBe('/books/new');
   expect(screen.getByRole('button', { name: 'Account menu' })).toBeVisible();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('opens the welcome questions once after registration and lets readers skip both without saving', async () => {
+  const { interact, router } = openPage('/register');
+  await interact.type(await screen.findByLabelText('Name'), reader.name);
+  await interact.type(screen.getByLabelText('Email address'), reader.email);
+  await interact.type(screen.getByLabelText('Password'), 'example-password');
+  fetchMock.mockResolvedValueOnce(Response.json({ user: reader }, { status: 201 }));
+  await interact.click(screen.getByRole('button', { name: 'Create account' }));
+  const first = await screen.findByRole('dialog', { name: 'What do you like to read?' });
+  await interact.click(await within(first).findByRole('button', { name: 'Fiction' }));
+  await interact.click(within(first).getByRole('button', { name: 'Skip' }));
+  const second = await screen.findByRole('dialog', { name: 'Any books you love?' });
+  await interact.click(await within(second).findByRole('button', { name: /Middlemarch/ }));
+  await interact.click(within(second).getByRole('button', { name: 'Skip' }));
+  expect(fetchMock).toHaveBeenCalledWith('/api/books?sort=rating&limit=12', expect.anything());
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Recommended for you' })).toHaveFocus(),
+  );
+  expect(router.state.location.state).toBeNull();
+  await interact.click(screen.getByRole('link', { name: 'Explore the library' }));
+  await interact.click(screen.getByRole('link', { name: 'Shelf home' }));
+  await screen.findByRole('heading', { name: 'Recommended for you' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('keeps the original genres when saving fails and the reader skips ahead', async () => {
+  const { interact } = openPage('/', reader);
+  const choose = await screen.findByRole('button', { name: 'Choose your genres' });
+  fetchMock.mockResolvedValueOnce(Response.json({ items: [fiction, history] }));
+  fetchMock.mockResolvedValueOnce(Response.json({ genreIds: [fiction.id] }));
+  await interact.click(choose);
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(await dialog.findByRole('button', { name: 'Fiction', pressed: true })).toBeVisible();
+  await interact.click(dialog.getByRole('button', { name: 'History' }));
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await interact.click(dialog.getByRole('button', { name: 'Continue' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('couldn’t save your genres');
+  await interact.click(dialog.getByRole('button', { name: 'Skip' }));
+  expect(await screen.findByRole('searchbox')).toBeVisible();
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/books?genres=fiction&sort=rating&limit=12',
+    expect.anything(),
+  );
+  await interact.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('saves genres, keeps choices across searches and retries only the failed favourite', async () => {
+  let personalised = false;
+  let firstAttempt = true;
+  const firstSave = `/api/books/${book.id}/favourite`;
+  const secondSave = `/api/books/${otherBook.id}/favourite`;
+  fetchMock.mockImplementation(async (url, init) => {
+    if (url === '/api/genres') return Response.json({ items: [fiction, history] });
+    if (url === '/api/preferences') {
+      if (init?.method === 'PUT') personalised = true;
+      return Response.json({ genreIds: personalised ? [history.id] : [] });
+    }
+    if (url === '/api/recommendations')
+      return Response.json({
+        personalised,
+        items: [book],
+        booksNeeded: personalised ? 0 : 3,
+        reasons: { [book.id]: { type: 'genre', name: 'History' } },
+      });
+    if (url === '/api/books' || url === '/api/books?genres=history&sort=rating&limit=12')
+      return Response.json(page);
+    if (url === '/api/books?q=silas&limit=12')
+      return Response.json({ ...page, items: [otherBook] });
+    if (url === secondSave && firstAttempt) {
+      firstAttempt = false;
+      return new Response(null, { status: 503 });
+    }
+    if (url === firstSave || url === secondSave) return Response.json({ isFavourite: true });
+    throw new Error(`Unexpected request to ${url}`);
+  });
+  const { interact } = openPage('/', reader);
+  await interact.click(await screen.findByRole('button', { name: 'Choose your genres' }));
+  await interact.click(await screen.findByRole('button', { name: 'History' }));
+  await interact.click(screen.getByRole('button', { name: 'Continue' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Any books you love?' }));
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/preferences',
+    expect.objectContaining({ method: 'PUT', body: JSON.stringify({ genreIds: [history.id] }) }),
+  );
+  await interact.click(await dialog.findByRole('button', { name: /Middlemarch/ }));
+  await interact.type(dialog.getByRole('searchbox'), 'silas');
+  await interact.click(await dialog.findByRole('button', { name: /Silas Marner/ }));
+  await interact.click(dialog.getByRole('button', { name: 'Save favourites' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('unsaved books');
+  expect(dialog.getByText('1 of 5 selected')).toBeVisible();
+  await interact.click(dialog.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(fetchMock.mock.calls.filter(([url]) => url === firstSave)).toHaveLength(1);
+  expect(fetchMock.mock.calls.filter(([url]) => url === secondSave)).toHaveLength(2);
+  expect(screen.getByText('Because you like History')).toBeVisible();
 });
 
 it('requires a title, author and genre, accepts a new author and preserves a blank year as null', async () => {

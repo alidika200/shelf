@@ -117,6 +117,105 @@ test('an administrator can find someone and cancel a proposed role change', asyn
   await signOut(page);
 });
 
+test('a reader can change preferred genres and see a reason for every recommendation', async ({
+  page,
+}) => {
+  await signIn(page, 'DEMO');
+  const original = await page.request.get('/api/preferences');
+  expect(original.ok()).toBe(true);
+  const preferences = await original.json();
+  const row = page.getByRole('region', { name: 'Recommended for you' });
+  const choose = row.getByRole('button', { name: 'Choose your genres' });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveCount(0);
+  try {
+    await choose.click();
+    const genres = dialog.getByRole('group', { name: 'Favourite genres' });
+    await expect(genres).toBeVisible();
+    const selected = genres.getByRole('button', { pressed: true });
+    for (let remaining = await selected.count(); remaining > 0; remaining--)
+      await selected.first().click();
+    await genres.getByRole('button', { name: 'Classics' }).click();
+    await dialog.getByRole('button', { name: 'Continue' }).click();
+    await expect(dialog.getByRole('list', { name: 'Popular books' })).toBeVisible();
+    await dialog.getByRole('searchbox').fill('Moby Dick');
+    await expect(
+      dialog
+        .getByRole('list', { name: 'Search results' })
+        .getByRole('button', { name: /Moby Dick/ })
+        .first(),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Skip' }).click();
+    await expect(row.getByRole('heading', { level: 2 })).toBeFocused();
+    const books = row.getByRole('listitem');
+    await expect(books.first()).toBeVisible();
+    for (const pick of await books.all())
+      await expect(pick).toContainText(/More by |Because you like /);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(dialog).toHaveCount(0);
+    await choose.click();
+    await expect(dialog.getByRole('button', { name: 'Classics', pressed: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+  } finally {
+    const restored = await page.request.put('/api/preferences', { data: preferences });
+    expect(restored.ok()).toBe(true);
+    await page.request.post('/api/auth/logout');
+  }
+});
+
+async function exerciseMyBooks(page: Page, title: string) {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const status = (label: string) => button(`${label} for ${title}`);
+  const dialog = page.getByRole('dialog');
+  const tabs = page.getByRole('navigation', { name: 'My books', exact: true });
+  const counts = await (await page.request.get('/api/shelves')).json();
+  const name = 'Book club ' + randomUUID().slice(0, 8);
+  await status('Add to my books').click();
+  await dialog.getByLabel('New collection').fill(name);
+  const created = page.waitForResponse(
+    (r) => r.url().endsWith('/api/collections') && r.request().method() === 'POST',
+  );
+  await button('Create and add').click();
+  const response = await created;
+  expect(response.status()).toBe(201);
+  const { id } = await response.json();
+  let deleted = false;
+  try {
+    await expect(status('Want to read')).toBeVisible();
+    await page.getByRole('link', { name: 'My books', exact: true }).click();
+    const planned = tabs.getByRole('link', { name: /Want to read/ });
+    await expect(planned).toContainText(String(counts.wantToRead + 1));
+    await button(name + ' 1').click();
+    await planned.click();
+    await expect(button(name + ' 1')).toHaveAttribute('aria-pressed', 'true');
+    await status('Want to read').click();
+    await button('Reading').click();
+    await expect(page.getByText('No books match this tab')).toBeVisible();
+    await tabs.getByRole('link', { name: /Reading/ }).click();
+    await expect(status('Reading')).toBeVisible();
+    await button('Rename').click();
+    await dialog.getByLabel('Collection name').fill(name + ' revised');
+    await button('Save changes').click();
+    await expect(button(name + ' revised 1')).toBeVisible();
+    await button('Delete').click();
+    await button('Delete collection').click();
+    await expect(button(name + ' revised 1')).toHaveCount(0);
+    deleted = true;
+    await expect(status('Reading')).toBeVisible();
+    await page.getByRole('heading', { name: title, exact: true }).click();
+    await status('Reading').click();
+    await button('Read').click();
+    await expect(status('Read')).toBeVisible();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await status('Read').click();
+    await button('Remove from My books').click();
+    await expect(status('Add to my books')).toBeVisible();
+    expect(await (await page.request.get('/api/shelves')).json()).toEqual(counts);
+  } finally {
+    if (!deleted) await page.request.delete('/api/collections/' + id);
+  }
+}
+
 test('a reader corrects a suggestion, a volunteer approves it and an admin manages it', async ({
   page,
   browser,
@@ -137,9 +236,7 @@ test('a reader corrects a suggestion, a volunteer approves it and an admin manag
   await page.getByLabel('Title', { exact: true }).fill('Moby Dick');
   const matches = page.getByRole('region', { name: 'Is it one of these?' });
   await expect(matches.getByRole('link', { name: /Moby Dick/ })).toBeVisible();
-  await expect(
-    matches.getByRole('combobox', { name: 'Reading shelf for Moby Dick', exact: true }),
-  ).toBeVisible();
+  await expect(matches.getByRole('button', { name: / for Moby Dick$/ })).toBeVisible();
   await page.getByLabel('Title', { exact: true }).fill(title);
   await expect(matches).toHaveCount(0);
   const authors = page.getByRole('combobox', { name: 'Authors' });
@@ -161,7 +258,7 @@ test('a reader corrects a suggestion, a volunteer approves it and an admin manag
     await expect(page.getByText('Submitted for review')).toBeVisible();
     await expect(button('Write a review')).toHaveCount(0);
     expect((await request.get('/api/books/' + id)).status()).toBe(404);
-    await link('View my books').click();
+    await link('View my suggestions').click();
     await expect(page.getByRole('listitem').filter({ hasText: title })).toContainText(
       'Pending review',
     );
@@ -176,10 +273,11 @@ test('a reader corrects a suggestion, a volunteer approves it and an admin manag
     await moderator.getByRole('button', { name: 'Reject book' }).click();
     await expect(suggestion).toHaveCount(0);
 
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.getByRole('heading', { name: title }).click();
-    await expect(page.getByText('Please include the publication year.')).toBeVisible();
-    await link('Edit and resubmit').click();
+    await link('Rejected').click();
+    const rejected = page.getByRole('listitem').filter({ hasText: title });
+    await expect(rejected).toContainText('Please include the publication year.');
+    await rejected.getByRole('link', { name: 'Edit and resubmit' }).click();
+    await expect(page.getByText('Reviewer feedback')).toBeVisible();
     await page.getByLabel(/Publication year/).fill('1851');
     await button('Resubmit for review').click();
     await expect(page.getByText('Submitted for review')).toBeVisible();
@@ -193,37 +291,15 @@ test('a reader corrects a suggestion, a volunteer approves it and an admin manag
     await expect(button('Write a review')).toBeVisible();
     await expect(link('Edit book')).toHaveCount(0);
     await expect(button('Delete')).toHaveCount(0);
-    await test.step('move a book between private shelves and take it off', async () => {
-      const shelf = page.getByRole('combobox', { name: `Reading shelf for ${title}` });
-      const counts = await (await page.request.get('/api/shelves')).json();
-      await shelf.selectOption('WANT_TO_READ');
-      await expect(shelf).toBeEnabled();
-      await link('My shelves').click();
-      const tabs = page.getByRole('navigation', { name: 'Reading shelves' });
-      const planned = tabs.getByRole('link', { name: /Want to read/ });
-      await expect(planned).toContainText(String(counts.wantToRead + 1));
-      await planned.click();
-      await expect(shelf).toHaveValue('WANT_TO_READ');
-      await shelf.selectOption('READING');
-      await expect(shelf).toHaveCount(0);
-      await tabs.getByRole('link', { name: /Reading/ }).click();
-      await expect(shelf).toHaveValue('READING');
-      await page.getByRole('heading', { name: title, exact: true }).click();
-      await shelf.selectOption('READ');
-      await expect(shelf).toBeEnabled();
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(shelf).toHaveValue('READ');
-      await shelf.selectOption('');
-      await expect(shelf).toBeEnabled();
-      await expect(shelf).toHaveValue('');
-      expect(await (await page.request.get('/api/shelves')).json()).toEqual(counts);
-    });
+    await test.step('manage a collection and change a reading status across reloads', () =>
+      exerciseMyBooks(page, title));
     await test.step('review, reply, revise and remove the thread', () =>
       exerciseReviewThread(page));
     const favourite = button(`Favourite ${title}`);
     await favourite.click();
     await expect(favourite).toHaveAttribute('aria-pressed', 'true');
-    await link('Favourites').click();
+    await link('My books').click();
+    await page.getByRole('link', { name: /^Favourites / }).click();
     await expect(favourite).toHaveAttribute('aria-pressed', 'true');
     await favourite.click();
     await expect(favourite).toHaveCount(0);
