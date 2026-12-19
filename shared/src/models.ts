@@ -24,11 +24,26 @@ export type BookStatus = (typeof BOOK_STATUSES)[number];
 export const SHELF_STATUSES = ['WANT_TO_READ', 'READING', 'READ'] as const;
 export type ShelfStatus = (typeof SHELF_STATUSES)[number];
 
+/**
+ * Roles an admin can hand out. ADMIN is left out on purpose: admins are created
+ * by the seed, never through the API.
+ */
+export const ASSIGNABLE_ROLES = ['USER', 'VOLUNTEER'] as const satisfies readonly Role[];
+export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+
 export interface User {
   id: string;
   email: string;
   name: string;
   role: Role;
+}
+
+/** A user as listed on the admin's user page. */
+export interface ManagedUser extends User {
+  /** ISO 8601, UTC. */
+  createdAt: string;
+  /** False for admin accounts, whose role is fixed. */
+  canChangeRole: boolean;
 }
 
 export interface Author {

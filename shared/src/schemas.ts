@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { BOOK_STATUSES, SHELF_STATUSES, type BookStatus } from './models.js';
+import {
+  ASSIGNABLE_ROLES,
+  BOOK_STATUSES,
+  ROLES,
+  SHELF_STATUSES,
+  type BookStatus,
+} from './models.js';
 
 /**
  * Request validation. The API parses every request with these schemas and the
@@ -232,6 +238,19 @@ export const reviewListQuerySchema = z.strictObject({
   cursor: z.string().min(1).max(200).optional(),
 });
 
+/** Query string of `GET /api/users`. */
+export const userListQuerySchema = z.strictObject({
+  q: z.string().trim().max(LIMITS.searchQuery.max).optional(),
+  role: z.string().toUpperCase().pipe(z.enum(ROLES, 'Unknown role')).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().min(1).max(200).optional(),
+});
+
+/** Body of `PUT /api/users/:id/role`. */
+export const userRoleInputSchema = z.strictObject({
+  role: z.enum(ASSIGNABLE_ROLES, 'Choose USER or VOLUNTEER'),
+});
+
 /** Query string of `GET /api/authors`. */
 export const authorListQuerySchema = z.strictObject({
   q: z.string().trim().max(LIMITS.authorName.max).optional(),
@@ -251,10 +270,12 @@ export type ReviewInput = z.input<typeof reviewInputSchema>;
 export type ReplyInput = z.input<typeof replyInputSchema>;
 export type RejectBookInput = z.input<typeof rejectBookSchema>;
 export type ShelfInput = z.input<typeof shelfInputSchema>;
+export type UserRoleInput = z.input<typeof userRoleInputSchema>;
 
 /** What the server works with after parsing. */
 export type BookListQuery = z.output<typeof bookListQuerySchema>;
 export type AuthorListQuery = z.output<typeof authorListQuerySchema>;
+export type UserListQuery = z.output<typeof userListQuerySchema>;
 
 /** Filters the web app can put on `GET /api/books`, before serialisation. */
 export interface BookListParams {
