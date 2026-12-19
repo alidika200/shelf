@@ -17,6 +17,13 @@ export type Role = (typeof ROLES)[number];
 export const BOOK_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 export type BookStatus = (typeof BOOK_STATUSES)[number];
 
+/**
+ * The personal shelves a signed-in reader can place a catalogue book on. A
+ * book is on at most one of a reader's shelves at a time.
+ */
+export const SHELF_STATUSES = ['WANT_TO_READ', 'READING', 'READ'] as const;
+export type ShelfStatus = (typeof SHELF_STATUSES)[number];
+
 export interface User {
   id: string;
   email: string;
@@ -101,6 +108,8 @@ export interface Book {
   reviewCount: number;
   /** The signed-in viewer's own review of this book, if they wrote one. */
   myReview: Review | null;
+  /** The shelf the signed-in viewer has put this book on, if any. Always null for guests. */
+  myShelf: ShelfStatus | null;
 }
 
 export interface Page<T> {
@@ -123,6 +132,22 @@ export interface SessionResponse {
 /** Body of `PUT` and `DELETE /api/books/:id/favourite`. */
 export interface FavouriteResponse {
   isFavourite: boolean;
+}
+
+/** Body of `PUT` and `DELETE /api/books/:id/shelf`: the book's shelf afterwards. */
+export interface ShelfResponse {
+  shelf: ShelfStatus | null;
+}
+
+/**
+ * Body of `GET /api/shelves`: how many books the viewer has on each shelf.
+ * Counts the same books that `GET /api/books?shelf=...` lists.
+ */
+export interface ShelfCounts {
+  wantToRead: number;
+  reading: number;
+  read: number;
+  total: number;
 }
 
 export interface HealthResponse {

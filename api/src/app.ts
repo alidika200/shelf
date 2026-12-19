@@ -11,6 +11,7 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { booksRouter } from './modules/books/books.routes.js';
 import { authorsRouter, genresRouter } from './modules/catalog/catalog.routes.js';
 import { reviewsRouter } from './modules/reviews/reviews.routes.js';
+import { bookShelfRouter, shelvesRouter } from './modules/shelves/shelves.routes.js';
 
 /**
  * Builds the Express application without starting a listener, so tests can
@@ -39,9 +40,11 @@ export function createApp(): Express {
 
   app.use('/api/auth', authRouter);
   app.use('/api/books/:id/reviews', reviewsRouter);
+  app.use('/api/books/:id/shelf', bookShelfRouter);
   app.use('/api/books', booksRouter);
   app.use('/api/genres', genresRouter);
   app.use('/api/authors', authorsRouter);
+  app.use('/api/shelves', shelvesRouter);
 
   app.use(routeNotFound);
   app.use(errorHandler);

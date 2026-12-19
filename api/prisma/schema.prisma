@@ -24,6 +24,13 @@ enum BookStatus {
   REJECTED
 }
 
+/// The three personal shelves a reader can place a catalogue book on.
+enum ShelfStatus {
+  WANT_TO_READ
+  READING
+  READ
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   email        String   @unique
@@ -38,6 +45,7 @@ model User {
   favourites    Favourite[]
   reviews       Review[]
   reviewReplies ReviewReply[]
+  shelfEntries  ShelfEntry[]
 
   @@map("users")
 }
@@ -93,6 +101,7 @@ model Book {
   genres     BookGenre[]
   favourites Favourite[]
   reviews    Review[]
+  shelfEntries ShelfEntry[]
 
   @@index([createdAt(sort: Desc), id])
   @@index([title, id])
@@ -164,6 +173,27 @@ model Favourite {
   @@id([userId, bookId])
   @@index([bookId])
   @@map("favourites")
+}
+
+/// A book on one of a user's personal shelves. The composite primary key means
+/// a book is on at most one of a user's shelves: moving it changes `shelf` on
+/// the same row, so "reading" and "read" can never both be true.
+model ShelfEntry {
+  userId    String      @map("user_id") @db.Uuid
+  bookId    String      @map("book_id") @db.Uuid
+  shelf     ShelfStatus
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Changes when the book moves to another shelf.
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([userId, bookId])
+  /// Lists and counts one user's shelf without reading their other shelves.
+  @@index([userId, shelf])
+  @@index([bookId])
+  @@map("shelf_entries")
 }
 
 /// One user's rating of a book, with optional text. The unique pair means a

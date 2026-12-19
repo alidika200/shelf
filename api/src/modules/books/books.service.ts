@@ -51,6 +51,8 @@ function bookInclude(viewer: User | undefined) {
     favourites: { where: { userId: viewer?.id ?? NOBODY }, select: { userId: true } },
     // Same narrowing: at most the viewer's own review of this book.
     reviews: { where: { userId: viewer?.id ?? NOBODY }, include: reviewInclude },
+    // And at most the viewer's own shelf entry; shelves are private.
+    shelfEntries: { where: { userId: viewer?.id ?? NOBODY }, select: { shelf: true } },
   } satisfies Prisma.BookInclude;
 }
 
@@ -85,6 +87,7 @@ function toBook(
     averageRating: stats.averageRating,
     reviewCount: stats.reviewCount,
     myReview: myReview ? toReview(myReview, viewer) : null,
+    myShelf: record.shelfEntries[0]?.shelf ?? null,
   };
 }
 
@@ -148,8 +151,8 @@ export async function listBooks(
   query: BookListQuery,
   viewer: User | undefined,
 ): Promise<Page<Book>> {
-  // Both filters are about "me", so they mean nothing for a guest.
-  if ((query.mine || query.favourites) && !viewer) throw unauthenticated();
+  // These filters are about "me", so they mean nothing for a guest.
+  if ((query.mine || query.favourites || query.shelf) && !viewer) throw unauthenticated();
   // Choosing a status across everyone's books is the review queue. Within
   // `mine` anyone may use it: those are the viewer's own books.
   if (query.status && !query.mine) {
@@ -190,6 +193,17 @@ export async function listBooks(
     conditions.push(Prisma.sql`EXISTS (
       SELECT 1 FROM favourites f
       WHERE f.book_id = b.id AND f.user_id = ${viewer.id}::uuid)`);
+  }
+
+  if (query.shelf && viewer) {
+    // `ANY` drops the shelf comparison: every book the viewer has shelved.
+    const onShelf =
+      query.shelf === 'ANY'
+        ? Prisma.empty
+        : Prisma.sql`AND s.shelf = ${query.shelf}::"ShelfStatus"`;
+    conditions.push(Prisma.sql`EXISTS (
+      SELECT 1 FROM shelf_entries s
+      WHERE s.book_id = b.id AND s.user_id = ${viewer.id}::uuid ${onShelf})`);
   }
 
   const where = Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;

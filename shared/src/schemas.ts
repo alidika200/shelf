@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BOOK_STATUSES, type BookStatus } from './models.js';
+import { BOOK_STATUSES, SHELF_STATUSES, type BookStatus } from './models.js';
 
 /**
  * Request validation. The API parses every request with these schemas and the
@@ -31,6 +31,13 @@ export const LIMITS = {
 
 export const BOOK_SORTS = ['relevance', 'newest', 'title', 'year', 'rating'] as const;
 export type BookSort = (typeof BOOK_SORTS)[number];
+
+/**
+ * Values of the `shelf` list filter: one shelf, or `ANY` for every book the
+ * viewer has shelved.
+ */
+export const SHELF_FILTERS = [...SHELF_STATUSES, 'ANY'] as const;
+export type ShelfFilter = (typeof SHELF_FILTERS)[number];
 
 const email = z
   .string()
@@ -131,6 +138,11 @@ export const rejectBookSchema = z.strictObject({
     .optional(),
 });
 
+/** Body of `PUT /api/books/:id/shelf`. */
+export const shelfInputSchema = z.strictObject({
+  shelf: z.enum(SHELF_STATUSES, 'Choose a shelf: WANT_TO_READ, READING or READ'),
+});
+
 const year = z.coerce
   .number('Year must be a number')
   .int('Year must be a whole number')
@@ -171,6 +183,16 @@ export const bookListQuerySchema = z.strictObject({
     .string()
     .transform((value) => value.toUpperCase())
     .pipe(z.enum(BOOK_STATUSES, 'Unknown status'))
+    .optional(),
+  /**
+   * Only books on this shelf of the signed-in user, or on any of them. Written
+   * as it reads in a URL (`want-to-read`, `reading`, `read`, `any`) or as the
+   * constant in either case (`WANT_TO_READ`), like `status`.
+   */
+  shelf: z
+    .string()
+    .transform((value) => value.toUpperCase().replaceAll('-', '_'))
+    .pipe(z.enum(SHELF_FILTERS, 'Unknown shelf'))
     .optional(),
   sort: z.enum(BOOK_SORTS).optional(),
   limit: z.coerce
@@ -228,6 +250,7 @@ export type BookInput = z.input<typeof bookInputSchema>;
 export type ReviewInput = z.input<typeof reviewInputSchema>;
 export type ReplyInput = z.input<typeof replyInputSchema>;
 export type RejectBookInput = z.input<typeof rejectBookSchema>;
+export type ShelfInput = z.input<typeof shelfInputSchema>;
 
 /** What the server works with after parsing. */
 export type BookListQuery = z.output<typeof bookListQuerySchema>;
@@ -243,6 +266,7 @@ export interface BookListParams {
   mine?: boolean;
   favourites?: boolean;
   status?: BookStatus;
+  shelf?: ShelfFilter;
   sort?: BookSort;
   limit?: number;
   cursor?: string;
