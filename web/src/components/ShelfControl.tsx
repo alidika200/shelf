@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bookmark, BookOpen, Check, ChevronDown, CircleCheck, Minus } from 'lucide-react';
 import { LIMITS, SHELF_STATUSES, type Book, type ShelfStatus } from '@book-library/shared';
-import { api, collections, errorText, session } from '../api';
+import { api, collections, errorText, refreshAfterSaving, session } from '../api';
 import { CollectionNameForm } from './CollectionNameForm';
 import { Dialog } from './Dialog';
 import { Loading, Problem } from './Feedback';
@@ -55,10 +55,11 @@ function BookMenu({ book, anchor, close }: { book: Book; anchor: HTMLElement; cl
   const [confirmRemove, setConfirmRemove] = useState(false);
   const changed = chosen.length !== original.length || chosen.some((id) => !original.includes(id));
   const change = useMutation({
-    mutationFn: async (action: Change) => {
+    mutationFn: async (action: Change): Promise<Partial<Book>> => {
       if (action.kind === 'status') {
-        await api.setShelf(book.id, action.value);
-        return;
+        const { shelf } = await api.setShelf(book.id, action.value);
+        // A book that leaves My books leaves every collection too.
+        return shelf ? { myShelf: shelf } : { myShelf: null, myCollections: [] };
       }
       const ids = [...chosen];
       if (action.newName) {
@@ -67,10 +68,11 @@ function BookMenu({ book, anchor, close }: { book: Book; anchor: HTMLElement; cl
         // If saving membership fails, the collection exists. Allow a retry without re-creating it.
         setChosen(ids);
       }
-      await api.setBookCollections(book.id, ids);
+      const saved = await api.setBookCollections(book.id, ids);
+      return { myShelf: saved.shelf, myCollections: saved.collections };
     },
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['books'] });
+    onSuccess: async (saved) => {
+      await refreshAfterSaving(client, book.id, saved);
       close();
     },
     onError: () => client.invalidateQueries({ queryKey: ['books', 'collections'] }),

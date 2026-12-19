@@ -1,14 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Heart } from 'lucide-react';
 import type { Book } from '@book-library/shared';
-import { api } from '../api';
+import { api, refreshAfterSaving } from '../api';
 
 export function FavouriteButton({ book, compact = false }: { book: Book; compact?: boolean }) {
   const client = useQueryClient();
   const favourite = useMutation({
     mutationFn: () => api.setFavourite(book.id, !book.isFavourite),
     // Removing an item can change the total and every page of a filtered list.
-    onSuccess: () => client.invalidateQueries({ queryKey: ['books'] }),
+    onSuccess: ({ isFavourite }) => refreshAfterSaving(client, book.id, { isFavourite }),
   });
 
   return (

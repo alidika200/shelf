@@ -174,6 +174,35 @@ export const bookList = (filters: string, viewer?: string) =>
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 
+type Picks = RecommendationsResponse;
+const isPicks = ({ queryKey }: { queryKey: readonly unknown[] }) =>
+  queryKey[1] === 'catalog' && queryKey[3] === 'recommendations';
+
+/**
+ * Refreshes everything that shows a book after the reader favourites it or adds
+ * it to their books, except a list of personal picks. The server leaves known
+ * books out of that list, so refetching would pull the book, and everything
+ * around it, from under the reader's finger. The pick is updated in place and
+ * the list is renewed on their next visit to the page.
+ */
+export async function refreshAfterSaving(client: QueryClient, id: string, change: Partial<Book>) {
+  const onScreen = (query: { queryKey: readonly unknown[]; state: { data?: unknown } }) =>
+    isPicks(query) && !!(query.state.data as Picks | undefined)?.personalised;
+
+  client.setQueriesData<Picks>(
+    { queryKey: ['books', 'catalog'], predicate: onScreen },
+    (picks) =>
+      picks && {
+        ...picks,
+        items: picks.items.map((book) => (book.id === id ? { ...book, ...change } : book)),
+      },
+  );
+  await Promise.all([
+    client.invalidateQueries({ queryKey: ['books'], predicate: (query) => !onScreen(query) }),
+    client.invalidateQueries({ queryKey: ['books'], predicate: onScreen, refetchType: 'none' }),
+  ]);
+}
+
 export const recommendations = (viewer?: string) =>
   queryOptions({
     queryKey: ['books', 'catalog', viewer, 'recommendations'],
