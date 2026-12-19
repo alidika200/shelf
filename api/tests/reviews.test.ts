@@ -112,7 +112,7 @@ describe('writing a review', () => {
       expect(response.status).toBe(400);
       expect(response.body.error.details[0].path).toBe('rating');
     }
-    const tooLong = await ann.agent.put(url).send({ rating: 3, body: 'x'.repeat(2001) });
+    const tooLong = await ann.agent.put(url).send({ rating: 3, body: 'x'.repeat(601) });
     expect(tooLong.status).toBe(400);
     expect(tooLong.body.error.details[0].path).toBe('body');
 
@@ -292,7 +292,7 @@ describe('replying to a review', () => {
   it('rejects an empty or over-long reply, guests, and unknown reviews', async () => {
     const { ben, earthsea, dune, review, repliesUrl } = await thread();
 
-    for (const body of [{ body: '   ' }, { body: 'x'.repeat(1001) }, {}]) {
+    for (const body of [{ body: '   ' }, { body: 'x'.repeat(601) }, {}]) {
       const response = await ben.agent.post(repliesUrl).send(body);
       expect(response.status).toBe(400);
       expect(response.body.error.details[0].path).toBe('body');

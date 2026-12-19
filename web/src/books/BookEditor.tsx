@@ -224,7 +224,7 @@ function BookForm({ book, viewer }: { book?: Book; viewer: User }) {
           <Field
             id="description"
             label="Description"
-            hint="Optional"
+            hint={`Optional, up to ${LIMITS.description.max} characters`}
             error={errors.description?.message}
           >
             <textarea

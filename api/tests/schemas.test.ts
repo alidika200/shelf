@@ -175,9 +175,9 @@ describe('bookInputSchema', () => {
     expect(rejectedPaths(bookInputSchema, book({ title: '   ' }))).toEqual(['title']);
   });
 
-  it('accepts a description of 5000 characters and rejects 5001', () => {
-    expect(accepts(bookInputSchema, book({ description: 'd'.repeat(5000) }))).toBe(true);
-    expect(rejectedPaths(bookInputSchema, book({ description: 'd'.repeat(5001) }))).toEqual([
+  it('accepts a description of 2000 characters and rejects 2001', () => {
+    expect(accepts(bookInputSchema, book({ description: 'd'.repeat(2000) }))).toBe(true);
+    expect(rejectedPaths(bookInputSchema, book({ description: 'd'.repeat(2001) }))).toEqual([
       'description',
     ]);
   });
@@ -353,18 +353,18 @@ describe('reviewInputSchema and replyInputSchema', () => {
     }
   });
 
-  it('accepts a review of 2000 characters and rejects 2001', () => {
+  it('accepts a review of 600 characters and rejects 601', () => {
     expect(accepts(reviewInputSchema, { rating: 3, body: 'r'.repeat(LIMITS.reviewBody.max) })).toBe(
       true,
     );
-    expect(rejectedPaths(reviewInputSchema, { rating: 3, body: 'r'.repeat(2001) })).toEqual([
+    expect(rejectedPaths(reviewInputSchema, { rating: 3, body: 'r'.repeat(601) })).toEqual([
       'body',
     ]);
   });
 
-  it('accepts a reply of 1000 characters and rejects 1001 or only spaces', () => {
+  it('accepts a reply of 600 characters and rejects 601 or only spaces', () => {
     expect(accepts(replyInputSchema, { body: 'r'.repeat(LIMITS.replyBody.max) })).toBe(true);
-    expect(rejectedPaths(replyInputSchema, { body: 'r'.repeat(1001) })).toEqual(['body']);
+    expect(rejectedPaths(replyInputSchema, { body: 'r'.repeat(601) })).toEqual(['body']);
     expect(rejectedPaths(replyInputSchema, { body: ' \n\t ' })).toEqual(['body']);
     expect(rejectedPaths(replyInputSchema, {})).toEqual(['body']);
   });

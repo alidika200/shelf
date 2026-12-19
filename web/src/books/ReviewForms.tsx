@@ -85,7 +85,12 @@ export function ReviewForm({ book, close, refresh }: FormActions & { book: Book 
             </p>
           )}
         </fieldset>
-        <Field id="review-body" label="Your review" hint="Optional" error={errors.body?.message}>
+        <Field
+          id="review-body"
+          label="Your review"
+          hint={`Optional, up to ${LIMITS.reviewBody.max} characters`}
+          error={errors.body?.message}
+        >
           <textarea
             {...fieldProps('review-body', errors.body?.message)}
             {...register('body')}
@@ -138,7 +143,12 @@ export function ReplyForm({
 
   return (
     <form className="reply-form" noValidate onSubmit={handleSubmit(submit)}>
-      <Field id={id} label={`Reply to ${review.author.name}`} error={errors.body?.message}>
+      <Field
+        id={id}
+        label={`Reply to ${review.author.name}`}
+        hint={`Up to ${LIMITS.replyBody.max} characters`}
+        error={errors.body?.message}
+      >
         <textarea
           {...fieldProps(id, errors.body?.message)}
           {...register('body')}
