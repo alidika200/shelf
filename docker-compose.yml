@@ -1,4 +1,13 @@
-# Local development stack. The api and web services are added in later phases.
+# Local stack. `docker compose up --build` starts everything:
+#
+#   web  http://localhost:8080   React app served by nginx, forwards /api
+#   api  http://localhost:3000   Express API (migrates and seeds on start)
+#   db   localhost:5432          PostgreSQL
+#
+# For day-to-day development, run only the database here (`npm run db:up`) and
+# start the API and web app with their dev servers.
+#
+# Values come from an optional .env file; the defaults below are local-only.
 services:
   db:
     image: postgres:17-alpine
@@ -15,6 +24,39 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-library}:${POSTGRES_PASSWORD:-library}@db:5432/${POSTGRES_DB:-library}
+      WEB_ORIGIN: http://localhost:${WEB_PORT:-8080}
+      # nginx is the one proxy in front of the API here.
+      TRUST_PROXY: 1
+      # This stack is plain HTTP, so the session cookie cannot be HTTPS-only.
+      COOKIE_SECURE: 'false'
+      SEED_ON_START: 'true'
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@example.com}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-admin-password-123}
+      SEED_DEMO_EMAIL: ${SEED_DEMO_EMAIL:-demo@example.com}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-demo-password-123}
+    ports:
+      - '${API_PORT:-3000}:3000'
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '${WEB_PORT:-8080}:80'
 
 volumes:
   db-data:

@@ -17,6 +17,11 @@ const envSchema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   /** Login and register attempts allowed per client per 15 minutes. */
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+  /**
+   * Whether the session cookie is HTTPS-only. Defaults to on in production.
+   * The local Docker stack turns it off because it is served over plain HTTP.
+   */
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   /** Load the seed library at startup when the database has no books. */
   SEED_ON_START: z.enum(['true', 'false']).default('false'),
 });
@@ -31,6 +36,7 @@ if (!parsed.success) {
 
 const env = parsed.data;
 const isProduction = env.NODE_ENV === 'production';
+const cookieSecure = env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : isProduction;
 
 export const config = {
   env: env.NODE_ENV,
@@ -44,8 +50,9 @@ export const config = {
   session: {
     // The __Host- prefix makes browsers refuse the cookie unless it is Secure,
     // has Path=/ and no Domain, so a subdomain cannot overwrite it. It needs
-    // HTTPS, so plain-HTTP local development uses an unprefixed name.
-    cookieName: isProduction ? '__Host-session' : 'session',
+    // HTTPS, so plain-HTTP setups use an unprefixed name.
+    cookieName: cookieSecure ? '__Host-session' : 'session',
+    cookieSecure,
     ttlMs: env.SESSION_TTL_DAYS * 24 * 60 * 60 * 1000,
   },
   bcryptCost: env.BCRYPT_COST,

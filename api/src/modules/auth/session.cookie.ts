@@ -5,7 +5,7 @@ import { config } from '../../config.js';
 const baseOptions: CookieOptions = {
   httpOnly: true, // not readable from JavaScript, so XSS cannot steal it
   sameSite: 'strict', // never sent on requests started by another site
-  secure: config.isProduction,
+  secure: config.session.cookieSecure,
   path: '/',
 };
 
