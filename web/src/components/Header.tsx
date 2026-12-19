@@ -14,7 +14,7 @@ function GenreMenu() {
   return (
     <div className="genre-links">
       {query.data.map((g) => (
-        <Link key={g.id} to={`/?genres=${encodeURIComponent(g.slug)}`}>
+        <Link key={g.id} to={`/library?genres=${encodeURIComponent(g.slug)}`}>
           {g.name}
           <span>{g.bookCount}</span>
         </Link>
@@ -77,9 +77,18 @@ export function Header() {
         </Link>
         <nav aria-label="Library navigation" className="main-nav">
           <Link
-            className="nav-link"
-            aria-current={location.pathname === '/' && !mine && !favourites ? 'page' : undefined}
+            className="nav-link home-link"
+            aria-current={location.pathname === '/' ? 'page' : undefined}
             to="/"
+          >
+            Home
+          </Link>
+          <Link
+            className="nav-link"
+            aria-current={
+              location.pathname === '/library' && !mine && !favourites ? 'page' : undefined
+            }
+            to="/library"
           >
             Library
           </Link>
@@ -101,15 +110,22 @@ export function Header() {
             <>
               <Link
                 className="nav-link"
+                aria-current={location.pathname === '/shelves' ? 'page' : undefined}
+                to="/shelves"
+              >
+                My shelves
+              </Link>
+              <Link
+                className="nav-link contributions-link"
                 aria-current={mine && !favourites ? 'page' : undefined}
-                to="/?mine=true"
+                to="/library?mine=true"
               >
                 My books
               </Link>
               <Link
                 className="nav-link"
                 aria-current={favourites ? 'page' : undefined}
-                to="/?favourites=true"
+                to="/library?favourites=true"
               >
                 Favourites
               </Link>
@@ -120,6 +136,15 @@ export function Header() {
                   aria-current={location.pathname === '/review-queue' ? 'page' : undefined}
                 >
                   Review queue
+                </Link>
+              )}
+              {user.role === 'ADMIN' && (
+                <Link
+                  className="nav-link people-link"
+                  to="/people"
+                  aria-current={location.pathname === '/people' ? 'page' : undefined}
+                >
+                  People
                 </Link>
               )}
             </>
@@ -146,9 +171,11 @@ export function Header() {
                   <div className="popover user-menu">
                     <strong>{user.name}</strong>
                     <small>{roleLabels[user.role]}</small>
-                    <Link to="/?mine=true">My books</Link>
-                    <Link to="/?favourites=true">Favourites</Link>
+                    <Link to="/shelves">My shelves</Link>
+                    <Link to="/library?mine=true">My books</Link>
+                    <Link to="/library?favourites=true">Favourites</Link>
                     {showQueue && <Link to="/review-queue">Review queue</Link>}
+                    {user.role === 'ADMIN' && <Link to="/people">People</Link>}
                     <button disabled={logout.isPending} onClick={() => logout.mutate()}>
                       <LogOut size={16} />
                       Sign out

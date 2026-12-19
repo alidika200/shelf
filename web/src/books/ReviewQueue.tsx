@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
-import { api, session } from '../api';
+import { bookList, session } from '../api';
 import { Cover } from '../components/Cover';
 import { BackLink, Loading, Missing, Problem } from '../components/Feedback';
 import { StatusBadge } from '../components/StatusBadge';
@@ -14,10 +14,7 @@ export default function ReviewQueue() {
   const query = rejected ? 'status=rejected' : 'status=pending';
   const user = viewer.data;
   const queue = useInfiniteQuery({
-    queryKey: ['books', 'catalog', user?.id, query],
-    queryFn: ({ pageParam, signal }) => api.books(query, pageParam, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    ...bookList(query, user?.id),
     enabled: !!user && user.role !== 'USER',
     staleTime: 0,
   });

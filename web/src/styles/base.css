@@ -71,6 +71,14 @@ input {
 [hidden] {
   display: none;
 }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 svg {
   flex-shrink: 0;
   vertical-align: middle;
@@ -262,6 +270,13 @@ h3 {
 .main-nav {
   gap: 32px;
   height: 100%;
+}
+.header-inner:has(.account-toggle) {
+  gap: clamp(16px, 2.25vw, 32px);
+}
+.header-inner:has(.account-toggle) .main-nav {
+  gap: clamp(14px, 1.7vw, 26px);
+  white-space: nowrap;
 }
 .nav-link {
   font-size: 0.96rem;
@@ -579,6 +594,21 @@ body:has(dialog[open]) {
     transform: rotate(360deg);
   }
 }
+@media (max-width: 1310px) {
+  .header-inner:has(.account-toggle) .home-link {
+    display: none;
+  }
+}
+@media (max-width: 1230px) {
+  .main-nav .people-link {
+    display: none;
+  }
+}
+@media (max-width: 1120px) {
+  .main-nav .contributions-link {
+    display: none;
+  }
+}
 @media (max-width: 960px) {
   .wrap {
     width: 91%;
@@ -641,7 +671,8 @@ body:has(dialog[open]) {
   .brand img {
     width: 28px;
   }
-  .header-inner {
+  .header-inner,
+  .header-inner:has(.account-toggle) {
     gap: 6px;
   }
 }

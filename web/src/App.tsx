@@ -1,13 +1,36 @@
 import { lazy, Suspense } from 'react';
-import { Outlet, ScrollRestoration, type RouteObject } from 'react-router';
+import { Navigate, Outlet, ScrollRestoration, useLocation, type RouteObject } from 'react-router';
 import { Header } from './components/Header';
 import { Loading, Missing } from './components/Feedback';
 import { Catalog } from './catalog/Catalog';
-import { BookDetails } from './books/BookDetails';
+import { Home } from './Home';
 
 const AuthPage = lazy(() => import('./AuthPage'));
+const BookDetails = lazy(() => import('./books/BookDetails'));
 const BookEditor = lazy(() => import('./books/BookEditor'));
 const ReviewQueue = lazy(() => import('./books/ReviewQueue'));
+const Shelves = lazy(() => import('./Shelves'));
+const People = lazy(() => import('./People'));
+
+function Index() {
+  // Previously the library lived at /. Keep bookmarked searches and personal lists working.
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const catalogKeys = [
+    'q',
+    'genres',
+    'authorId',
+    'yearFrom',
+    'yearTo',
+    'mine',
+    'favourites',
+    'sort',
+  ];
+  if (catalogKeys.some((key) => params.has(key))) {
+    return <Navigate replace to={{ pathname: '/library', search }} />;
+  }
+  return <Home />;
+}
 
 function App() {
   return (
@@ -33,11 +56,14 @@ export const routes: RouteObject[] = [
     errorElement: (
       <section className="wrap empty">
         <h1>Something went wrong.</h1>
-        <a href="/">Reload the library</a>
+        <a href="/library">Reload the library</a>
       </section>
     ),
     children: [
-      { index: true, Component: Catalog },
+      { index: true, Component: Index },
+      { path: 'library', Component: Catalog },
+      { path: 'shelves', Component: Shelves },
+      { path: 'people', Component: People },
       { path: 'login', element: <AuthPage mode="login" /> },
       { path: 'register', element: <AuthPage mode="register" /> },
       { path: 'books/new', Component: BookEditor },

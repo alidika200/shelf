@@ -30,7 +30,7 @@ export function Problem({ error, retry }: { error: unknown; retry: () => void })
 }
 
 export function BackLink({
-  to = '/',
+  to = '/library',
   children = 'Back to library',
 }: {
   to?: string;

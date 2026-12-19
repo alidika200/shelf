@@ -8,10 +8,12 @@ import '@fontsource-variable/dm-sans/wght.css';
 import '@fontsource-variable/lora/wght.css';
 import '@fontsource-variable/lora/wght-italic.css';
 import './styles/base.css';
+import './styles/home.css';
 import './styles/catalog.css';
 import './styles/books.css';
 import './styles/reviews.css';
 import './styles/moderation.css';
+import './styles/shelves.css';
 
 const client = createQueryClient();
 const router = createBrowserRouter(routes);

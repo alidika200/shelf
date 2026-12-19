@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Pencil, Trash2 } from 'lucide-react';
 import type { Book } from '@book-library/shared';
-import { api, bookDetails, errorText, RequestError, session } from '../api';
+import { api, bookDetails, errorText, relatedBooks, RequestError, session } from '../api';
+import { RecommendationRow } from '../catalog/RecommendationRow';
 import { BackLink, Loading, Missing, Problem } from '../components/Feedback';
 import { Cover } from '../components/Cover';
 import { Dialog } from '../components/Dialog';
@@ -12,6 +13,7 @@ import { Rating } from '../components/Rating';
 import { Reviews } from './Reviews';
 import { ModerationActions } from './ModerationActions';
 import { StatusBadge } from '../components/StatusBadge';
+import { ShelfControl } from '../components/ShelfControl';
 
 function DeleteBook({
   book,
@@ -30,6 +32,7 @@ function DeleteBook({
       navigate(returnTo, { replace: true });
       client.removeQueries({ queryKey: ['books', 'detail'] });
       void client.invalidateQueries({ queryKey: ['books', 'catalog'] });
+      void client.invalidateQueries({ queryKey: ['books', 'shelves'] });
       void client.invalidateQueries({ queryKey: ['genres'] });
     },
   });
@@ -67,7 +70,7 @@ function DeleteBook({
   );
 }
 
-export function BookDetails() {
+export default function BookDetails() {
   const { id = '' } = useParams();
   const { state } = useLocation();
   const { data: user, isPending: checkingSession } = useQuery(session);
@@ -80,8 +83,13 @@ export function BookDetails() {
     ...bookDetails(id, user?.id),
     enabled: !checkingSession,
   });
+  const { data: related } = useQuery({
+    ...relatedBooks(id, user?.id),
+    enabled: !checkingSession && book?.status === 'APPROVED',
+  });
   const [confirm, setConfirm] = useState(false);
-  const libraryUrl: string = state?.libraryUrl || '/';
+  const libraryUrl: string = state?.libraryUrl || '/library';
+  const backLabel = backLinkLabel(libraryUrl);
   if (isPending) return <Loading label="Loading book…" />;
   if (error)
     return error instanceof RequestError && error.status === 404 ? (
@@ -95,9 +103,7 @@ export function BookDetails() {
   return (
     <article className="wrap subpage">
       <title>{`${book.title} · Shelf`}</title>
-      <BackLink to={libraryUrl}>
-        {libraryUrl.startsWith('/review-queue') ? 'Back to review queue' : 'Back to library'}
-      </BackLink>
+      <BackLink to={libraryUrl}>{backLabel}</BackLink>
       <div className="detail">
         <div className="detail-cover">
           <Cover book={book} eager />
@@ -105,7 +111,11 @@ export function BookDetails() {
         <div className="detail-content">
           <div className="tags">
             {book.genres.map((g) => (
-              <Link key={g.id} className="chip" to={`/?genres=${encodeURIComponent(g.slug)}`}>
+              <Link
+                key={g.id}
+                className="chip"
+                to={`/library?genres=${encodeURIComponent(g.slug)}`}
+              >
                 {g.name}
               </Link>
             ))}
@@ -117,7 +127,7 @@ export function BookDetails() {
               <span key={author.id}>
                 {i > 0 ? ', ' : ''}
                 <Link
-                  to={`/?${new URLSearchParams({ authorId: author.id, authorName: author.name })}`}
+                  to={`/library?${new URLSearchParams({ authorId: author.id, authorName: author.name })}`}
                 >
                   {author.name}
                 </Link>
@@ -141,7 +151,7 @@ export function BookDetails() {
                   {resubmit
                     ? 'Update the details and submit again.'
                     : 'Your suggestion will appear in the library once it is approved.'}{' '}
-                  <Link className="text-link" to="/?mine=true">
+                  <Link className="text-link" to="/library?mine=true">
                     View my books
                   </Link>
                 </p>
@@ -158,6 +168,7 @@ export function BookDetails() {
           {book.permissions.canReview && <ModerationActions book={book} />}
           {user && (
             <div className="actions">
+              {approved && <ShelfControl book={book} />}
               {approved && <FavouriteButton book={book} />}
               {book.permissions.canEdit && (
                 <Link className="button primary" to={`/books/${id}/edit`} state={{ libraryUrl }}>
@@ -180,7 +191,21 @@ export function BookDetails() {
         </div>
       </div>
       {approved && <Reviews key={book.id} book={book} viewer={user} />}
+      {approved && !!related?.items.length && (
+        <RecommendationRow
+          heading="You might also like"
+          books={related.items}
+          signedIn={!!user}
+          returnTo={libraryUrl}
+        />
+      )}
       {confirm && <DeleteBook book={book} close={() => setConfirm(false)} returnTo={libraryUrl} />}
     </article>
   );
+}
+
+function backLinkLabel(url: string) {
+  if (url.startsWith('/review-queue')) return 'Back to review queue';
+  if (url.startsWith('/shelves')) return 'Back to my shelves';
+  return url === '/' ? 'Back to home' : 'Back to library';
 }

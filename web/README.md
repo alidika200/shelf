@@ -12,6 +12,15 @@ npm run dev -w web
 
 Open [Shelf](http://localhost:5173). Vite forwards `/api` to port 3000. If you change the browser port, update the API's `WEB_ORIGIN` too. The production build command is `npm run build -w web` and its output goes to `web/dist`.
 
+The homepage is at `/`. The six illustrated genres link directly to the catalog at `/library`. Older search and filter links such as `/?q=moby` redirect to the same results. Recently added shows up to six books from the first public page, skipping titles already in the recommendation row. Surprise me picks a title from that page without a second list request.
+
+## Reading and contributing
+
+- **Recommendations** show up to six picks. Home shows Discover something new until the API finds personal matches from favourites, shelves and reviews. Approved book pages show related titles under You might also like. Both rows disappear when the API returns no matches or is unavailable.
+- **My shelves** at `/shelves` tracks a reader’s private reading status. Choose Want to read, Reading or Read on a card or book page. A book can be on one shelf at a time. Removing it leaves favourites unchanged.
+- **My books** lists the books the reader contributed. When a reader suggests a title, a 400 ms pause triggers a similar-title lookup. Readers can shelve a match without losing their draft. A failed lookup leaves the form usable.
+- **People** at `/people` is for administrators. Search by name or email, choose User or Volunteer and confirm the change. Administrator accounts have fixed roles. On small screens the account menu contains these links.
+
 ## Test
 
 Run `npm test -w web` for component tests with simulated responses. They cover form validation, navigation, pagination, private favourites, rating changes and permission-dependent controls.
@@ -31,7 +40,7 @@ E2E_BASE_URL=http://localhost:8080 npm run test:e2e -w web
 
 In PowerShell, run `$env:E2E_BASE_URL = 'http://localhost:8080'` and then `npm run test:e2e -w web`. For an installed copy of Chrome, set `PLAYWRIGHT_CHANNEL` to `chrome` in place of installing Chromium.
 
-The mobile test scrolls to load another page and checks that filters persist. The second test follows one suggestion from a reader through rejection, correction and volunteer approval. It checks that the approved book becomes public and the reader loses edit access. The test then covers reviews, replies, favourites and an administrator cleaning up the book. Both tests target local instances only.
+The four local browser tests cover recommendations and related titles, mobile navigation and filtering, an administrator searching People and cancelling a role change, and a reader suggesting a title. The last journey checks similar titles, rejection, correction, approval, shelf changes across reloads, reviews, replies, favourites and admin cleanup. Component tests simulate confirmed role changes so browser tests leave the seed accounts unchanged.
 
 ## Deploy the frontend
 
