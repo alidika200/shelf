@@ -1,0 +1,84 @@
+.people {
+  max-width: 900px;
+}
+.people h1 + p,
+.people dialog p + p {
+  margin-top: 10px;
+}
+.people .search {
+  width: 100%;
+  margin: 28px 0;
+}
+.people-list {
+  padding: 0;
+  margin-block: 12px 24px;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.people-list li {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding-block: 20px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.person-initial {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  aspect-ratio: 1;
+  background: var(--cream);
+  color: var(--rust);
+  font: 600 1.25rem var(--serif);
+  border-radius: 50%;
+}
+.person-name {
+  flex: 1;
+  min-width: 0;
+}
+.person-name .muted {
+  font-size: 0.91rem;
+}
+.role-control,
+.fixed-role {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 156px;
+  font-size: 0.93rem;
+  font-weight: 600;
+  color: var(--green);
+}
+.fixed-role {
+  justify-content: center;
+  gap: 7px;
+}
+.role-control select {
+  appearance: none;
+  padding: 10px 36px 10px 14px;
+  width: 100%;
+  background: white;
+  border: 1px solid #bdcfc0;
+  border-radius: 9px;
+}
+.role-control svg {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+}
+@media (max-width: 560px) {
+  .people-list li {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .role-control,
+  .fixed-role {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+  .role-control {
+    width: 100%;
+  }
+}
