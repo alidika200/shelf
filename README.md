@@ -3,31 +3,32 @@
 Shelf is a shared book library built with React, Node and PostgreSQL. A fresh installation loads 324 books from [Open Library](https://openlibrary.org). It publishes 321 and leaves three suggestions in the review queue so you can try moderation immediately.
 
 - **Live app:** <https://shelf-aboard.vercel.app> (the first visit after a quiet period can take up to a minute, see [Deployment](#deployment))
-- [Local API documentation](http://localhost:8080/api/docs) is available when the Docker stack is running.
+- **API documentation:** [live](https://shelf-aboard.vercel.app/api/docs), or [local](http://localhost:8080/api/docs) when the Docker stack is running
 - **Design decisions and AI usage:** [DECISIONS.md](DECISIONS.md)
 
 ## What it does
 
 - Browse a library of books with covers, authors, genres, publication year and description.
 - Search by title, author or description. Results are ranked, and the last word you type matches as a prefix, so `harr` finds "Harry Potter".
-- Filter by genre, author and year range, show only the books you added, and sort by relevance, newest, title, year or rating.
+- Filter by genre, author and year range, and sort by relevance, newest, title, year or rating.
 - Create an account and sign in.
 - Suggest a book that is missing from the library. Volunteers and administrators approve or reject suggestions, and only approved books appear in the public catalogue.
-- Track books privately on Want to read, Reading and Read shelves. Mark favourites separately.
-- Check similar titles while suggesting a book. Add a match to a shelf without losing the draft.
-- Discover recommendations on Home and related titles on each approved book page. Recommendations use favourites, shelves and ratings.
+- Keep track of your reading in **My books**: Want to read, Reading, Read and Favourites. Group books in your own private **collections**.
+- Check similar titles while suggesting a book. Add a match to My books without losing the draft. Follow your suggestions, and any feedback on them, in **My suggestions**.
+- Discover recommendations on Home and related titles on each approved book page. Choose favourite genres when you join, or skip it. Recommendations learn from those genres and from the books you favourite, read or rate highly, and each one says why it was picked.
 - Rate a book from one to five stars with an optional written review, and reply to other people's reviews. Books show their average rating and can be sorted by it.
 - Manage who is a volunteer, as an administrator.
+- Open a short guide for your role from the **?** button in the header.
 - Works on phone, tablet and desktop, and respects the reduced-motion setting.
 
 ### Roles
 
-| Who       | Can do                                                                                                  |
-| --------- | ------------------------------------------------------------------------------------------------------- |
-| Guest     | Browse, search and filter                                                                               |
-| User      | Suggest books, edit or delete their own until approved, manage shelves and favourites, review and reply |
-| Volunteer | Also review suggestions, edit any book, publish directly and delete their own books after approval      |
-| Admin     | Also delete any book, review or reply, and choose who is a volunteer                                    |
+| Who       | Can do                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------- |
+| Guest     | Browse, search and filter                                                                                           |
+| User      | Suggest books, edit or delete their own until approved, keep My books, collections and favourites, review and reply |
+| Volunteer | Also review suggestions, edit any book, publish directly and delete their own books after approval                  |
+| Admin     | Also delete any book, review or reply, and choose who is a volunteer                                                |
 
 The rules are enforced by the API. Each book in a response carries `permissions.canEdit` and `permissions.canDelete` for the current viewer, and the UI shows controls from those flags.
 
@@ -50,7 +51,7 @@ The only requirement is Docker.
 docker compose up --build
 ```
 
-Then open <http://localhost:8080>. The first start builds the images, applies the database migrations and loads the starter library, which takes a minute or two.
+Then open <http://localhost:8080>. The first start builds the images, applies the database migrations and loads the starter library. Allow several minutes the first time; later starts take seconds.
 
 | Service    | Address                            |
 | ---------- | ---------------------------------- |
@@ -118,7 +119,7 @@ PostgreSQL runs the full-text queries, enforces unique indexes and handles trans
 
 ### End-to-end tests
 
-Four Playwright tests run separately from `npm test`. They cover recommendations, mobile filtering, administrator role controls, and a book suggestion from rejection through revision, approval, shelving, reviews and deletion. The tests use a seeded local stack. The role test cancels before saving so it leaves the demo accounts unchanged.
+Five Playwright tests run separately from `npm test`. They cover recommendations and related books, mobile filtering, choosing favourite genres, administrator role controls, and one long journey: a book is suggested, rejected with feedback, corrected, approved, added to My books and a collection, reviewed and finally deleted. They need a seeded local stack.
 
 ```bash
 npx playwright install chromium                                   # once
@@ -139,7 +140,8 @@ api/
     config.ts       environment variables, validated at startup
     app.ts          Express app: middleware order and routes
     middleware/     authentication, origin check, rate limit, error handler
-    modules/        auth, books, reviews, shelves, recommendations, users, catalog
+    modules/        auth, books, reviews, shelves, collections,
+                    recommendations, preferences, users, catalog
     docs/           OpenAPI document and Swagger UI
     lib/            errors, validation, cursor, search text helpers
     seed/           idempotent seed
@@ -152,39 +154,46 @@ docker/   Dockerfiles, nginx config, API entrypoint
 
 All endpoints are under `/api` and exchange JSON. The full reference is at `/api/docs` (Swagger UI) and `/api/openapi.json`. Its request schemas are generated from the same Zod schemas the API validates with. To try an endpoint that needs an account, run **Auth → Sign in** on that page first, and open the page through the web app's address: the API refuses changes sent from any other origin.
 
-| Method and path                                            | Access                                          | Purpose                                         |
-| ---------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
-| `GET /api/health`                                          | Public                                          | Liveness check                                  |
-| `POST /api/auth/register`                                  | Public                                          | Create an account and sign in                   |
-| `POST /api/auth/login`                                     | Public                                          | Sign in                                         |
-| `POST /api/auth/logout`                                    | Public                                          | Sign out                                        |
-| `GET /api/auth/me`                                         | Public                                          | Current user, or `null`                         |
-| `GET /api/books`                                           | Public                                          | List, search, filter, sort and page             |
-| `GET /api/books/:id`                                       | Public                                          | One book                                        |
-| `POST /api/books`                                          | Signed in                                       | Suggest a book, or add one as a moderator       |
-| `PUT /api/books/:id`                                       | Owner until approved, volunteer or admin        | Replace a book                                  |
-| `DELETE /api/books/:id`                                    | Owner before approval, volunteer owner or admin | Delete a book                                   |
-| `POST /api/books/:id/approve`                              | Volunteer or admin                              | Approve a suggestion                            |
-| `POST /api/books/:id/reject`                               | Volunteer or admin                              | Reject a suggestion, with an optional reason    |
-| `PUT /api/books/:id/favourite`                             | Signed in                                       | Mark a book as a favourite                      |
-| `DELETE /api/books/:id/favourite`                          | Signed in                                       | Remove it from favourites                       |
-| `PUT /api/books/:id/shelf`                                 | Signed in                                       | Put a book on a shelf, or move it               |
-| `DELETE /api/books/:id/shelf`                              | Signed in                                       | Take it off the shelf                           |
-| `GET /api/shelves`                                         | Signed in                                       | Number of books on each shelf                   |
-| `GET /api/books/:id/related`                               | Public                                          | Books that share authors or genres              |
-| `GET /api/recommendations`                                 | Public                                          | Personal picks, or top books for guests         |
-| `GET /api/books/similar`                                   | Signed in                                       | Books with a title like the one being suggested |
-| `GET /api/books/:id/reviews`                               | Public                                          | Reviews of a book, each with its replies        |
-| `PUT /api/books/:id/reviews/mine`                          | Signed in                                       | Write or replace your review                    |
-| `DELETE /api/books/:id/reviews/:reviewId`                  | Author or admin                                 | Delete a review and its thread                  |
-| `POST /api/books/:id/reviews/:reviewId/replies`            | Signed in                                       | Reply to a review                               |
-| `DELETE /api/books/:id/reviews/:reviewId/replies/:replyId` | Author or admin                                 | Delete a reply                                  |
-| `GET /api/genres`                                          | Public                                          | Genres with book counts                         |
-| `GET /api/authors`                                         | Public                                          | Author suggestions                              |
-| `GET /api/users`                                           | Admin                                           | List and search users                           |
-| `PUT /api/users/:id/role`                                  | Admin                                           | Make someone a volunteer, or undo it            |
+| Method and path                                            | Access                                          | Purpose                                           |
+| ---------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------- |
+| `GET /api/health`                                          | Public                                          | Liveness check                                    |
+| `POST /api/auth/register`                                  | Public                                          | Create an account and sign in                     |
+| `POST /api/auth/login`                                     | Public                                          | Sign in                                           |
+| `POST /api/auth/logout`                                    | Public                                          | Sign out                                          |
+| `GET /api/auth/me`                                         | Public                                          | Current user, or `null`                           |
+| `GET /api/books`                                           | Public                                          | List, search, filter, sort and page               |
+| `GET /api/books/:id`                                       | Public                                          | One book                                          |
+| `POST /api/books`                                          | Signed in                                       | Suggest a book, or add one as a moderator         |
+| `PUT /api/books/:id`                                       | Owner until approved, volunteer or admin        | Replace a book                                    |
+| `DELETE /api/books/:id`                                    | Owner before approval, volunteer owner or admin | Delete a book                                     |
+| `POST /api/books/:id/approve`                              | Volunteer or admin                              | Approve a suggestion                              |
+| `POST /api/books/:id/reject`                               | Volunteer or admin                              | Reject a suggestion, with an optional reason      |
+| `PUT /api/books/:id/favourite`                             | Signed in                                       | Mark a book as a favourite                        |
+| `DELETE /api/books/:id/favourite`                          | Signed in                                       | Remove it from favourites                         |
+| `PUT /api/books/:id/shelf`                                 | Signed in                                       | Put a book on a shelf, or move it                 |
+| `DELETE /api/books/:id/shelf`                              | Signed in                                       | Take it off the shelf and out of every collection |
+| `GET /api/shelves`                                         | Signed in                                       | Number of books on each shelf                     |
+| `PUT /api/books/:id/collections`                           | Signed in                                       | Choose the collections a book is in               |
+| `GET /api/collections`                                     | Signed in                                       | Your collections, with book counts                |
+| `POST /api/collections`                                    | Signed in                                       | Create a collection                               |
+| `PUT /api/collections/:id`                                 | Its owner                                       | Rename a collection                               |
+| `DELETE /api/collections/:id`                              | Its owner                                       | Delete a collection; its books stay in My books   |
+| `GET /api/books/:id/related`                               | Public                                          | Books that share authors or genres                |
+| `GET /api/recommendations`                                 | Public                                          | Personal picks with reasons, or popular books     |
+| `GET /api/preferences`                                     | Signed in                                       | Genres you like                                   |
+| `PUT /api/preferences`                                     | Signed in                                       | Choose up to five genres you like                 |
+| `GET /api/books/similar`                                   | Signed in                                       | Books with a title like the one being suggested   |
+| `GET /api/books/:id/reviews`                               | Public                                          | Reviews of a book, each with its replies          |
+| `PUT /api/books/:id/reviews/mine`                          | Signed in                                       | Write or replace your review                      |
+| `DELETE /api/books/:id/reviews/:reviewId`                  | Author or admin                                 | Delete a review and its thread                    |
+| `POST /api/books/:id/reviews/:reviewId/replies`            | Signed in                                       | Reply to a review                                 |
+| `DELETE /api/books/:id/reviews/:reviewId/replies/:replyId` | Author or admin                                 | Delete a reply                                    |
+| `GET /api/genres`                                          | Public                                          | Genres with book counts                           |
+| `GET /api/authors`                                         | Public                                          | Author suggestions                                |
+| `GET /api/users`                                           | Admin                                           | List and search users                             |
+| `PUT /api/users/:id/role`                                  | Admin                                           | Make someone a volunteer, or undo it              |
 
-`GET /api/books` accepts `q`, `genres` (comma-separated slugs), `authorId`, `yearFrom`, `yearTo`, `mine`, `favourites`, `shelf`, `status`, `sort` (`relevance`, `newest`, `title`, `year`, `rating`), `limit` and `cursor`. It returns `{ items, nextCursor, total }`; pass `nextCursor` back as `cursor` for the next page.
+`GET /api/books` accepts `q`, `genres` (comma-separated slugs), `authorId`, `yearFrom`, `yearTo`, `mine`, `favourites`, `shelf`, `collection`, `status`, `sort` (`relevance`, `newest`, `title`, `year`, `rating`), `limit` and `cursor`. It returns `{ items, nextCursor, total }`; pass `nextCursor` back as `cursor` for the next page.
 
 Every error has the same shape:
 
@@ -206,6 +215,7 @@ A short tour; the reasoning and trade-offs are in [DECISIONS.md](DECISIONS.md).
 - **Sessions, not tokens.** Signing in creates a row in PostgreSQL and sets an `httpOnly`, `SameSite=Strict` cookie holding a random token. Only a hash of the token is stored. Signing out deletes the row.
 - **One origin.** The browser never calls the API's own address. Vite (development), nginx (Docker) and Vercel (production) each forward `/api`, so there is no CORS and the session cookie is first-party.
 - **Search in the database.** A generated `tsvector` column with a GIN index combines title, author names and description with different weights.
+- **My books is called `shelf` in the code.** The interface avoids that word because the app itself is called Shelf.
 - **Seed from a snapshot.** A script collected the books from Open Library once; the result is committed, so seeding is offline and repeatable. The seed only runs into an empty library.
 
 ## Deployment
@@ -213,6 +223,6 @@ A short tour; the reasoning and trade-offs are in [DECISIONS.md](DECISIONS.md).
 - **API and database on Render.** [`render.yaml`](render.yaml) defines a Docker web service built from `docker/api.Dockerfile` and a managed PostgreSQL database. On each start the container applies pending migrations and then seeds if the library is empty. The hosted library began with 283 books. Deployments preserve existing contributions and leave that earlier snapshot in place.
 - **Web on Vercel.** Builds `web/` and rewrites `/api/*` to the Render service. Set `RENDER_API_ORIGIN` in Vercel to the HTTPS API origin and `WEB_ORIGIN` in Render to the exact Vercel origin. Omit trailing slashes and paths. See the [web deployment notes](web/README.md#deploy-the-frontend).
 
-Environment variables for the API are documented in [`.env.example`](.env.example) and validated in [`api/src/config.ts`](api/src/config.ts); the API refuses to start if one is missing or malformed.
+Environment variables for the API are documented in [`.env.example`](.env.example) and validated in [`api/src/config.ts`](api/src/config.ts); the API refuses to start if a value is malformed or a required one without a default is missing.
 
 On Render's free plan the API sleeps after 15 minutes without traffic, so the first request after a quiet period can take about a minute.

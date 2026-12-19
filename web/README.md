@@ -16,9 +16,11 @@ The homepage is at `/`. The six illustrated genres link directly to the catalog 
 
 ## Reading and contributing
 
-- **Recommendations** show up to six picks. Home shows Discover something new until the API finds personal matches from favourites, shelves and reviews. Approved book pages show related titles under You might also like. Both rows disappear when the API returns no matches or is unavailable.
-- **My shelves** at `/shelves` tracks a reader’s private reading status. Choose Want to read, Reading or Read on a card or book page. A book can be on one shelf at a time. Removing it leaves favourites unchanged.
-- **My books** lists the books the reader contributed. When a reader suggests a title, a 400 ms pause triggers a similar-title lookup. Readers can shelve a match without losing their draft. A failed lookup leaves the form usable.
+- **Welcome questions** open once after registration. Both are optional. Choose up to five preferred genres and five favourite books. Reopen the questions from Home with **Choose your genres**.
+- **Recommendations** use a simple scoring rule. A shared author adds three points, a chosen genre adds two and a genre shared with a book you like adds one. Home shows the matching author or genre under each personal pick. Guests see popular books. Readers can start with a chosen genre or three books they like. Approved book pages show related titles under **You might also like**.
+- **My books** at `/my-books` tracks Want to read, Reading and Read. The Favourites tab works independently. Older `/shelves` links redirect here.
+- **Collections** group books privately. Open the menu on a card or book page to set a reading status or choose collections. Adding an unsaved book to a collection marks it Want to read. Removing a book from My books clears its collection memberships. Deleting a collection keeps its books.
+- **My suggestions** at `/my-suggestions` shows pending, approved and rejected submissions. Read the feedback and resubmit a corrected entry here. When suggesting a title, a 400 ms pause triggers a similar-title lookup. Readers can save a match without losing their draft. A failed lookup leaves the form usable.
 - **People** at `/people` is for administrators. Search by name or email, choose User or Volunteer and confirm the change. Administrator accounts have fixed roles. On small screens the account menu contains these links.
 
 ## Test
@@ -40,7 +42,7 @@ E2E_BASE_URL=http://localhost:8080 npm run test:e2e -w web
 
 In PowerShell, run `$env:E2E_BASE_URL = 'http://localhost:8080'` and then `npm run test:e2e -w web`. For an installed copy of Chrome, set `PLAYWRIGHT_CHANNEL` to `chrome` in place of installing Chromium.
 
-The four local browser tests cover recommendations and related titles, mobile navigation and filtering, an administrator searching People and cancelling a role change, and a reader suggesting a title. The last journey checks similar titles, rejection, correction, approval, shelf changes across reloads, reviews, replies, favourites and admin cleanup. Component tests simulate confirmed role changes so browser tests leave the seed accounts unchanged.
+The five local browser tests cover guest recommendations and related titles, mobile filtering, an administrator searching People and cancelling a role change, a reader changing preferred genres and checking each recommendation, and a reader suggesting a title. The last journey checks similar titles, rejection, correction, approval, collections, reading status across reloads, reviews, replies, favourites and admin cleanup. The tests restore the original genre choices and remove their temporary collection and book. Component tests also cover registration, skipping the questions and retrying a partial save.
 
 ## Deploy the frontend
 
