@@ -2,8 +2,8 @@
 
 Shelf is a shared book library built with React, Node and PostgreSQL. A fresh installation loads 324 books from [Open Library](https://openlibrary.org). It publishes 321 and leaves three suggestions in the review queue so you can try moderation immediately.
 
-- **Live app:** <https://shelf-aboard.vercel.app> (the first visit after a quiet period can take up to a minute, see [Deployment](#deployment))
-- **API documentation:** [live](https://shelf-aboard.vercel.app/api/docs), or [local](http://localhost:8080/api/docs) when the Docker stack is running
+- **Live app:** <https://shelf-book-library.vercel.app> (the first visit after a quiet period can take up to a minute, see [Deployment](#deployment))
+- **API documentation:** [live](https://shelf-book-library.vercel.app/api/docs), or [local](http://localhost:8080/api/docs) when the Docker stack is running
 - **Design decisions and AI usage:** [DECISIONS.md](DECISIONS.md)
 
 ## What it does
