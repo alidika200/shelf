@@ -5,6 +5,7 @@ import type {
   BookStatus,
   FavouriteResponse,
   Page,
+  SimilarBooksQuery,
   User,
 } from '@book-library/shared';
 import type { z } from 'zod';
@@ -147,6 +148,20 @@ function statusScopeSql(query: BookListQuery, viewer: User | undefined): Prisma.
   return scope;
 }
 
+/** Loads full books for ids chosen by a SQL query, keeping that query's order. */
+async function loadBooks(ids: string[], viewer: User | undefined): Promise<Book[]> {
+  const [records, stats] = await Promise.all([
+    prisma.book.findMany({ where: { id: { in: ids } }, include: bookInclude(viewer) }),
+    getRatingStats(ids),
+  ]);
+  // `IN (...)` returns rows in no particular order; restore the ranked order.
+  const byId = new Map(records.map((record) => [record.id, record]));
+  return ids.flatMap((id) => {
+    const record = byId.get(id);
+    return record ? [toBook(record, viewer, stats.get(id))] : [];
+  });
+}
+
 export async function listBooks(
   query: BookListQuery,
   viewer: User | undefined,
@@ -220,23 +235,55 @@ export async function listBooks(
   ]);
 
   const pageIds = rows.slice(0, query.limit).map((row) => row.id);
-  const records = await prisma.book.findMany({
-    where: { id: { in: pageIds } },
-    include: bookInclude(viewer),
-  });
-  const stats = await getRatingStats(pageIds);
-  // `IN (...)` returns rows in no particular order; restore the ranked order.
-  const byId = new Map(records.map((record) => [record.id, record]));
-  const items = pageIds.flatMap((id) => {
-    const record = byId.get(id);
-    return record ? [toBook(record, viewer, stats.get(id))] : [];
-  });
-
   return {
-    items,
+    items: await loadBooks(pageIds, viewer),
     nextCursor: rows.length > query.limit ? encodeCursor(offset + query.limit) : null,
     total: totals[0]?.total ?? 0,
   };
+}
+
+const SIMILAR_LIMIT = 5;
+/** How alike two whole titles must be, as a share of three-letter groups (0 to 1). */
+const TITLE_THRESHOLD = 0.45;
+/**
+ * How closely the suggestion must match a run of words inside a longer title,
+ * so "Frankenstein" finds "Frankenstein; or, The Modern Prometheus".
+ */
+const PHRASE_THRESHOLD = 0.65;
+/** Shorter suggestions ("It", "The") occur inside far too many titles. */
+const PHRASE_MIN_LENGTH = 4;
+
+/**
+ * Books whose title is close to the one being suggested, closest first. The
+ * comparison tolerates typos and small differences ("The Hobbit", "Hobit").
+ *
+ * This is advice for the form, not a rule: creating a book never fails because
+ * of it, since different works do share a title. It follows normal visibility,
+ * so a user is not told about someone else's pending suggestion, while a
+ * moderator comparing a submission sees every candidate.
+ *
+ * It compares against every title, which is quick for a few hundred books; a
+ * large catalogue would add a trigram index.
+ */
+export async function findSimilarBooks(query: SimilarBooksQuery, viewer: User): Promise<Book[]> {
+  const closeness = Prisma.sql`similarity(b.title, ${query.title})`;
+  const insideTitle =
+    query.title.length >= PHRASE_MIN_LENGTH
+      ? Prisma.sql`OR strict_word_similarity(${query.title}, b.title) >= ${PHRASE_THRESHOLD}::real`
+      : Prisma.empty;
+  const notExcluded = query.excludeId
+    ? Prisma.sql`AND b.id <> ${query.excludeId}::uuid`
+    : Prisma.empty;
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT b.id FROM books b
+    WHERE ${visibleBooksSql(viewer)} ${notExcluded}
+      AND (${closeness} >= ${TITLE_THRESHOLD}::real ${insideTitle})
+    ORDER BY ${closeness} DESC, b.id ASC
+    LIMIT ${SIMILAR_LIMIT}`;
+  return loadBooks(
+    rows.map((row) => row.id),
+    viewer,
+  );
 }
 
 export async function getBook(id: string, viewer: User | undefined): Promise<Book> {

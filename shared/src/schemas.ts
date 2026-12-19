@@ -238,6 +238,13 @@ export const reviewListQuerySchema = z.strictObject({
   cursor: z.string().min(1).max(200).optional(),
 });
 
+/** Query string of `GET /api/books/similar`. */
+export const similarBooksQuerySchema = z.strictObject({
+  title: z.string().trim().min(2, 'Enter at least 2 characters').max(LIMITS.title.max),
+  /** Leaves one book out, so a book being edited or reviewed does not match itself. */
+  excludeId: z.uuid().optional(),
+});
+
 /** Query string of `GET /api/users`. */
 export const userListQuerySchema = z.strictObject({
   q: z.string().trim().max(LIMITS.searchQuery.max).optional(),
@@ -276,6 +283,7 @@ export type UserRoleInput = z.input<typeof userRoleInputSchema>;
 export type BookListQuery = z.output<typeof bookListQuerySchema>;
 export type AuthorListQuery = z.output<typeof authorListQuerySchema>;
 export type UserListQuery = z.output<typeof userListQuerySchema>;
+export type SimilarBooksQuery = z.output<typeof similarBooksQuerySchema>;
 
 /** Filters the web app can put on `GET /api/books`, before serialisation. */
 export interface BookListParams {

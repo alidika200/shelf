@@ -1,4 +1,9 @@
-import { bookInputSchema, bookListQuerySchema, rejectBookSchema } from '@book-library/shared';
+import {
+  bookInputSchema,
+  bookListQuerySchema,
+  rejectBookSchema,
+  similarBooksQuerySchema,
+} from '@book-library/shared';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { notFound, unauthenticated } from '../../lib/errors.js';
@@ -8,6 +13,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import {
   createBook,
   deleteBook,
+  findSimilarBooks,
   getBook,
   listBooks,
   reviewBook,
@@ -35,6 +41,12 @@ function viewer(req: Request) {
 booksRouter.get('/', async (req, res) => {
   const query = parseWith(bookListQuerySchema, req.query);
   res.json(await listBooks(query, req.user));
+});
+
+// Declared before `/:id`, which would otherwise take "similar" for an id.
+booksRouter.get('/similar', requireAuth, async (req, res) => {
+  const query = parseWith(similarBooksQuerySchema, req.query);
+  res.json({ items: await findSimilarBooks(query, viewer(req)) });
 });
 
 booksRouter.get('/:id', async (req, res) => {
