@@ -1,8 +1,66 @@
-import { useQuery } from '@tanstack/react-query';
-import { Link, useLocation, useParams } from 'react-router';
-import { bookDetails, RequestError, session } from '../api';
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Pencil, Trash2 } from 'lucide-react';
+import type { Book } from '@book-library/shared';
+import { api, bookDetails, errorText, RequestError, session } from '../api';
 import { BackLink, Loading, Missing, Problem } from '../components/Feedback';
 import { Cover } from '../components/Cover';
+import { Dialog } from '../components/Dialog';
+
+function DeleteBook({
+  book,
+  close,
+  returnTo,
+}: {
+  book: Book;
+  close: () => void;
+  returnTo: string;
+}) {
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () => api.remove(book.id),
+    onSuccess: () => {
+      navigate(returnTo, { replace: true });
+      client.removeQueries({ queryKey: ['books', 'detail'] });
+      void client.invalidateQueries({ queryKey: ['books', 'catalog'] });
+      void client.invalidateQueries({ queryKey: ['genres'] });
+    },
+  });
+  return (
+    <Dialog title="Delete book?" close={close} busy={remove.isPending}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          remove.mutate();
+        }}
+      >
+        <p className="delete-copy">
+          This will permanently remove <strong>{book.title}</strong> from the library for everyone.
+        </p>
+        {remove.isError && (
+          <p className="field-error" role="alert">
+            {errorText(remove.error)}
+          </p>
+        )}
+        <div className="actions">
+          <button
+            type="button"
+            className="button outline"
+            onClick={close}
+            disabled={remove.isPending}
+          >
+            Cancel
+          </button>
+          <button className="button danger" type="submit" disabled={remove.isPending}>
+            {remove.isPending ? 'Deleting…' : 'Delete book'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
 
 export function BookDetails() {
   const { id = '' } = useParams();
@@ -17,6 +75,7 @@ export function BookDetails() {
     ...bookDetails(id, user?.id),
     enabled: !checkingSession,
   });
+  const [confirm, setConfirm] = useState(false);
   const libraryUrl = state?.libraryUrl || '/';
   if (isPending) return <Loading label="Loading book…" />;
   if (error)
@@ -64,8 +123,29 @@ export function BookDetails() {
             </div>
           )}
           <p className="credit">Added by {book.createdBy.name}</p>
+          {user && (book.permissions.canEdit || book.permissions.canDelete) && (
+            <div className="actions">
+              {book.permissions.canEdit && (
+                <Link className="button primary" to={`/books/${id}/edit`} state={{ libraryUrl }}>
+                  <Pencil />
+                  Edit book
+                </Link>
+              )}
+              {book.permissions.canDelete && (
+                <button
+                  type="button"
+                  className="button outline destructive"
+                  onClick={() => setConfirm(true)}
+                >
+                  <Trash2 />
+                  Delete
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
+      {confirm && <DeleteBook book={book} close={() => setConfirm(false)} returnTo={libraryUrl} />}
     </article>
   );
 }

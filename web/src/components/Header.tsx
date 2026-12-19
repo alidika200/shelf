@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, LogOut, UserRound } from 'lucide-react';
+import { ChevronDown, LogOut, Plus, UserRound } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api, changeSession, genres, session } from '../api';
 import { Loading, Problem } from './Feedback';
@@ -101,6 +101,10 @@ export function Header() {
         <div className="account">
           {user ? (
             <>
+              <Link className="button primary" to="/books/new">
+                <Plus />
+                Add book
+              </Link>
               <div className="drop" data-menu="account">
                 <button
                   className="account-toggle"

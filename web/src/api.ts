@@ -3,6 +3,7 @@ import type {
   ApiError,
   Author,
   Book,
+  BookInput,
   GenreWithCount,
   Page,
   User,
@@ -46,6 +47,14 @@ export const api = {
     if (cursor) params.set('cursor', cursor);
     return request<Page<Book>>(`books?${params}`, { signal });
   },
+  create: (input: BookInput) =>
+    request<Book>('books', { method: 'POST', body: JSON.stringify(input) }),
+  update: (id: string, input: BookInput) =>
+    request<Book>(`books/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+  remove: (id: string) => request<void>(`books/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 
 export const session = queryOptions({
