@@ -204,12 +204,17 @@ it('honors viewer permissions even if the book creator matches the current user'
   expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
 });
 
-it('replaces an unavailable cover with a typographic fallback', async () => {
+it('shows the book title while the cover loads and if it fails', async () => {
   fetchMock.mockResolvedValueOnce(
     Response.json({ ...page, items: [{ ...book, coverUrl: 'https://example.org/cover.jpg' }] }),
   );
   openPage('/');
   const card = await screen.findByRole('link', { name: /Middlemarch/ });
-  fireEvent.error(card.querySelector('img')!);
-  expect(card.querySelector('.cover')).toHaveTextContent('Middlemarch');
+  const cover = card.querySelector('.cover')!;
+  const image = cover.querySelector('img')!;
+  expect(cover).toHaveTextContent('Middlemarch');
+  fireEvent.load(image);
+  expect(cover).not.toHaveTextContent('Middlemarch');
+  fireEvent.error(image);
+  expect(cover).toHaveTextContent('Middlemarch');
 });

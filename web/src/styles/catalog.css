@@ -260,6 +260,9 @@
   object-fit: cover;
   background: #edebe1;
 }
+.cover img:not(.ready) {
+  opacity: 0;
+}
 .cover-0 {
   background: #244e43;
 }
