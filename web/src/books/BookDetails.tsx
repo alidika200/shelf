@@ -10,6 +10,8 @@ import { Dialog } from '../components/Dialog';
 import { FavouriteButton } from '../components/FavouriteButton';
 import { Rating } from '../components/Rating';
 import { Reviews } from './Reviews';
+import { ModerationActions } from './ModerationActions';
+import { StatusBadge } from '../components/StatusBadge';
 
 function DeleteBook({
   book,
@@ -79,7 +81,7 @@ export function BookDetails() {
     enabled: !checkingSession,
   });
   const [confirm, setConfirm] = useState(false);
-  const libraryUrl = state?.libraryUrl || '/';
+  const libraryUrl: string = state?.libraryUrl || '/';
   if (isPending) return <Loading label="Loading book…" />;
   if (error)
     return error instanceof RequestError && error.status === 404 ? (
@@ -88,10 +90,14 @@ export function BookDetails() {
       <Problem error={error} retry={refetch} />
     );
 
+  const approved = book.status === 'APPROVED';
+  const resubmit = book.status === 'REJECTED' && !book.permissions.canReview;
   return (
     <article className="wrap subpage">
       <title>{`${book.title} · Shelf`}</title>
-      <BackLink to={libraryUrl} />
+      <BackLink to={libraryUrl}>
+        {libraryUrl.startsWith('/review-queue') ? 'Back to review queue' : 'Back to library'}
+      </BackLink>
       <div className="detail">
         <div className="detail-cover">
           <Cover book={book} eager />
@@ -119,9 +125,29 @@ export function BookDetails() {
             ))}
           </p>
           {book.publishedYear && <p className="muted">First published in {book.publishedYear}</p>}
-          <a href="#reviews" className="rating-link">
-            <Rating book={book} />
-          </a>
+          {approved ? (
+            <a href="#reviews" className="rating-link">
+              <Rating book={book} />
+            </a>
+          ) : (
+            <div className="submission-note" data-status={book.status} role="status">
+              <StatusBadge status={book.status} />
+              {book.status === 'PENDING' && state?.submitted && (
+                <strong>Submitted for review</strong>
+              )}
+              {book.rejectionReason && <p>{book.rejectionReason}</p>}
+              {!book.permissions.canReview && (
+                <p>
+                  {resubmit
+                    ? 'Update the details and submit again.'
+                    : 'Your suggestion will appear in the library once it is approved.'}{' '}
+                  <Link className="text-link" to="/?mine=true">
+                    View my books
+                  </Link>
+                </p>
+              )}
+            </div>
+          )}
           {book.description && (
             <div className="description">
               <h2>About this book</h2>
@@ -129,13 +155,14 @@ export function BookDetails() {
             </div>
           )}
           <p className="credit">Added by {book.createdBy.name}</p>
+          {book.permissions.canReview && <ModerationActions book={book} />}
           {user && (
             <div className="actions">
-              <FavouriteButton book={book} />
+              {approved && <FavouriteButton book={book} />}
               {book.permissions.canEdit && (
                 <Link className="button primary" to={`/books/${id}/edit`} state={{ libraryUrl }}>
                   <Pencil />
-                  Edit book
+                  {resubmit ? 'Edit and resubmit' : 'Edit book'}
                 </Link>
               )}
               {book.permissions.canDelete && (
@@ -152,7 +179,7 @@ export function BookDetails() {
           )}
         </div>
       </div>
-      <Reviews key={book.id} book={book} viewer={user} />
+      {approved && <Reviews key={book.id} book={book} viewer={user} />}
       {confirm && <DeleteBook book={book} close={() => setConfirm(false)} returnTo={libraryUrl} />}
     </article>
   );

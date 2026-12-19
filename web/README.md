@@ -16,7 +16,7 @@ Open [Shelf](http://localhost:5173). Vite forwards `/api` to port 3000. If you c
 
 Run `npm test -w web` for component tests with simulated responses. They cover form validation, navigation, pagination, private favourites, rating changes and permission-dependent controls.
 
-For browser tests, start a seeded local instance and set `SEED_DEMO_PASSWORD` in the root `.env` to the password used when seeding. If you changed the demo email, also set `SEED_DEMO_EMAIL`.
+For browser tests, start a seeded local instance. In the root `.env`, set `SEED_DEMO_PASSWORD`, `SEED_VOLUNTEER_PASSWORD` and `SEED_ADMIN_PASSWORD` to the values used when seeding. Set the corresponding email variables if you changed any account addresses.
 
 ```sh
 npx playwright install chromium
@@ -31,7 +31,7 @@ E2E_BASE_URL=http://localhost:8080 npm run test:e2e -w web
 
 In PowerShell, run `$env:E2E_BASE_URL = 'http://localhost:8080'` and then `npm run test:e2e -w web`. For an installed copy of Chrome, set `PLAYWRIGHT_CHANNEL` to `chrome` in place of installing Chromium.
 
-The mobile test checks pagination and filter retention. The contributor test creates a temporary book, adds a review and a reply, and checks that editing the rating preserves the reply. It also covers sign-in across reloads, favourites, search, editing, deletion and sign-out. Both tests target local instances only.
+The mobile test loads another page and checks that filters persist. The second test follows one suggestion from a reader through rejection, correction and volunteer approval. It checks that the approved book becomes public and the reader loses edit access. The test then covers reviews, replies, favourites and an administrator cleaning up the book. Both tests target local instances only.
 
 ## Deploy the frontend
 

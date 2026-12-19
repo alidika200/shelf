@@ -7,6 +7,7 @@ import { BookDetails } from './books/BookDetails';
 
 const AuthPage = lazy(() => import('./AuthPage'));
 const BookEditor = lazy(() => import('./books/BookEditor'));
+const ReviewQueue = lazy(() => import('./books/ReviewQueue'));
 
 function App() {
   return (
@@ -40,6 +41,7 @@ export const routes: RouteObject[] = [
       { path: 'login', element: <AuthPage mode="login" /> },
       { path: 'register', element: <AuthPage mode="register" /> },
       { path: 'books/new', Component: BookEditor },
+      { path: 'review-queue', Component: ReviewQueue },
       { path: 'books/:id', Component: BookDetails },
       { path: 'books/:id/edit', Component: BookEditor },
       { path: '*', Component: Missing },

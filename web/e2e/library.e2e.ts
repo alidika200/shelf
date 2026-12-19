@@ -54,21 +54,46 @@ async function exerciseReviewThread(page: Page) {
   await expect(page.getByText('No reviews yet')).toBeVisible();
 }
 
-test('a contributor can manage a book, its favourite and a review thread', async ({ page }) => {
-  test.setTimeout(60_000);
-  const password = env.SEED_DEMO_PASSWORD;
-  if (!password) throw new Error('Set SEED_DEMO_PASSWORD to the local demo account password.');
+function credentials(account: 'DEMO' | 'VOLUNTEER' | 'ADMIN') {
+  const password = env[`SEED_${account}_PASSWORD`];
+  if (!password) throw new Error(`Set SEED_${account}_PASSWORD for the local test account.`);
+  return {
+    email: env[`SEED_${account}_EMAIL`] ?? `${account.toLowerCase()}@example.com`,
+    password,
+  };
+}
+
+async function signIn(page: Page, account: Parameters<typeof credentials>[0]) {
+  const { email, password } = credentials(account);
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible();
+}
+
+async function signOut(page: Page) {
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+}
+
+test('a reader corrects a suggestion, a volunteer approves it and an admin manages it', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(100_000);
+  credentials('VOLUNTEER');
+  credentials('ADMIN');
   const title = 'Field Notes ' + randomUUID().slice(0, 8);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const link = (name: string) => page.getByRole('link', { name, exact: true });
 
-  await page.goto('/login', { waitUntil: 'domcontentloaded' });
-  await page.getByLabel('Email address').fill(env.SEED_DEMO_EMAIL ?? 'demo@example.com');
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await button('Sign in').click();
-  await expect(link('Add book')).toBeVisible();
+  await signIn(page, 'DEMO');
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await link('Add book').click();
+  await link('Suggest a book').click();
   await page.getByLabel('Title', { exact: true }).fill(title);
   const authors = page.getByRole('combobox', { name: 'Authors' });
   await authors.fill('Herman Melville');
@@ -78,13 +103,49 @@ test('a contributor can manage a book, its favourite and a review thread', async
   const created = page.waitForResponse(
     (r) => r.url().endsWith('/api/books') && r.request().method() === 'POST',
   );
-  await button('Add book').click();
+  await button('Suggest a book').click();
   const response = await created;
   expect(response.status()).toBe(201);
   const { id } = await response.json();
+  const moderator = await browser.newPage({ baseURL });
   let deleted = false;
   try {
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(page.getByText('Submitted for review')).toBeVisible();
+    await expect(button('Write a review')).toHaveCount(0);
+    expect((await request.get('/api/books/' + id)).status()).toBe(404);
+    await link('View my books').click();
+    await expect(page.getByRole('listitem').filter({ hasText: title })).toContainText(
+      'Pending review',
+    );
+
+    await signIn(moderator, 'VOLUNTEER');
+    await moderator.getByRole('link', { name: 'Review queue' }).click();
+    const suggestion = moderator.getByRole('listitem').filter({ hasText: title });
+    await suggestion.getByRole('button', { name: 'Reject', exact: true }).click();
+    await moderator
+      .getByLabel(/Feedback for the reader/)
+      .fill('Please include the publication year.');
+    await moderator.getByRole('button', { name: 'Reject book' }).click();
+    await expect(suggestion).toHaveCount(0);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByRole('heading', { name: title }).click();
+    await expect(page.getByText('Please include the publication year.')).toBeVisible();
+    await link('Edit and resubmit').click();
+    await page.getByLabel(/Publication year/).fill('1851');
+    await button('Resubmit for review').click();
+    await expect(page.getByText('Submitted for review')).toBeVisible();
+
+    await moderator.reload({ waitUntil: 'domcontentloaded' });
+    await expect(suggestion).toContainText('1851');
+    await suggestion.getByRole('button', { name: 'Approve' }).click();
+    await expect(suggestion).toHaveCount(0);
+    expect((await request.get('/api/books/' + id)).status()).toBe(200);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(button('Write a review')).toBeVisible();
+    await expect(link('Edit book')).toHaveCount(0);
+    await expect(button('Delete')).toHaveCount(0);
     await test.step('review, reply, revise and remove the thread', () =>
       exerciseReviewThread(page));
     const favourite = button(`Favourite ${title}`);
@@ -98,21 +159,30 @@ test('a contributor can manage a book, its favourite and a review thread', async
     await page.getByRole('searchbox').fill(title);
     await expect(page.getByRole('heading', { name: /Search results/ })).toBeVisible();
     await page.getByRole('heading', { name: title }).click();
-    await link('Edit book').click();
+    await signOut(moderator);
+    await signIn(moderator, 'ADMIN');
+    await moderator.goto('/books/' + id, { waitUntil: 'domcontentloaded' });
+    await moderator.getByRole('link', { name: 'Edit book' }).click();
     const revision = title + ' revised';
-    await page.getByLabel('Title', { exact: true }).fill(revision);
-    await button('Save changes').click();
-    await expect(page.getByRole('heading', { name: revision })).toBeVisible();
-    await button('Delete').click();
-    await button('Delete book').click();
-    await expect(page.getByRole('heading', { name: 'No books found' })).toBeVisible();
-    expect((await page.request.get('/api/books/' + id)).status()).toBe(404);
+    await moderator.getByLabel('Title', { exact: true }).fill(revision);
+    await moderator.getByRole('button', { name: 'Save changes' }).click();
+    await expect(moderator.getByRole('heading', { name: revision })).toBeVisible();
+    await moderator.getByRole('button', { name: 'Delete', exact: true }).click();
+    await moderator.getByRole('button', { name: 'Delete book' }).click();
+    await expect(moderator.getByRole('searchbox')).toBeVisible();
+    expect((await moderator.request.get('/api/books/' + id)).status()).toBe(404);
     deleted = true;
+    await signOut(moderator);
+    await signOut(page);
   } finally {
-    // On failure, only clean up the record created by this test.
-    if (!deleted) await page.request.delete('/api/books/' + id);
+    await moderator.close();
+    // A reader loses delete permission on approval. Only clean up the book this test created.
+    if (!deleted) {
+      const login = await request.post('/api/auth/login', { data: credentials('ADMIN') });
+      if (login.ok()) {
+        await request.delete('/api/books/' + id);
+        await request.post('/api/auth/logout');
+      }
+    }
   }
-  await button('Account menu').click();
-  await button('Sign out').click();
-  await expect(link('Sign in')).toBeVisible();
 });

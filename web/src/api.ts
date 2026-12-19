@@ -10,6 +10,7 @@ import type {
   User,
   LoginInput,
   RegisterInput,
+  RejectBookInput,
   ReplyInput,
   Review,
   ReviewInput,
@@ -59,6 +60,13 @@ export const api = {
   },
   create: (input: BookInput) =>
     request<Book>('books', { method: 'POST', body: JSON.stringify(input) }),
+  approve: (id: string) =>
+    request<Book>(`books/${encodeURIComponent(id)}/approve`, { method: 'POST' }),
+  reject: (id: string, input: RejectBookInput) =>
+    request<Book>(`books/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   update: (id: string, input: BookInput) =>
     request<Book>(`books/${encodeURIComponent(id)}`, {
       method: 'PUT',

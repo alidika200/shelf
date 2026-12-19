@@ -5,6 +5,8 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { api, changeSession, genres, session } from '../api';
 import { Loading, Problem } from './Feedback';
 
+const roleLabels = { ADMIN: 'Administrator', VOLUNTEER: 'Volunteer', USER: 'Reader' };
+
 function GenreMenu() {
   const query = useQuery(genres);
   if (query.isPending) return <Loading label="Loading genres…" />;
@@ -32,6 +34,7 @@ export function Header() {
   const filters = new URLSearchParams(location.search);
   const mine = filters.get('mine') === 'true';
   const favourites = filters.get('favourites') === 'true';
+  const showQueue = user && user.role !== 'USER';
   const authState = onAuthPage ? location.state : { returnTo: location.pathname + location.search };
   const logout = useMutation({
     mutationFn: api.logout,
@@ -110,6 +113,15 @@ export function Header() {
               >
                 Favourites
               </Link>
+              {showQueue && (
+                <Link
+                  className="nav-link queue-link"
+                  to="/review-queue"
+                  aria-current={location.pathname === '/review-queue' ? 'page' : undefined}
+                >
+                  Review queue
+                </Link>
+              )}
             </>
           )}
         </nav>
@@ -118,7 +130,7 @@ export function Header() {
             <>
               <Link className="button primary" to="/books/new">
                 <Plus />
-                Add book
+                {user.role === 'USER' ? 'Suggest a book' : 'Add book'}
               </Link>
               <div className="drop" data-menu="account">
                 <button
@@ -133,9 +145,10 @@ export function Header() {
                 {menu === 'account' && (
                   <div className="popover user-menu">
                     <strong>{user.name}</strong>
-                    <small>{user.role === 'ADMIN' ? 'Administrator' : 'Contributor'}</small>
+                    <small>{roleLabels[user.role]}</small>
                     <Link to="/?mine=true">My books</Link>
                     <Link to="/?favourites=true">Favourites</Link>
+                    {showQueue && <Link to="/review-queue">Review queue</Link>}
                     <button disabled={logout.isPending} onClick={() => logout.mutate()}>
                       <LogOut size={16} />
                       Sign out

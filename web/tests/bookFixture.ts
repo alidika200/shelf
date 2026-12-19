@@ -1,0 +1,21 @@
+// The same public book can appear in lists and detail tests with different viewer permissions.
+export const bookFixture = {
+  id: 'b38b4448-d5b7-4648-8b77-f9c033cd027d',
+  title: 'Middlemarch',
+  authors: [{ id: 'a1', name: 'George Eliot' }],
+  publishedYear: 1871,
+  coverUrl: null,
+  genres: [],
+  description: null,
+  createdBy: { id: 'user1', name: 'June' },
+  createdAt: '2025-07-01T00:00:00Z',
+  updatedAt: '2025-07-01T00:00:00Z',
+  status: 'APPROVED' as const,
+  rejectionReason: null,
+  permissions: { canEdit: false, canDelete: false, canReview: false },
+  isFavourite: false,
+  averageRating: null,
+  reviewCount: 0,
+  myReview: null,
+  myShelf: null,
+};

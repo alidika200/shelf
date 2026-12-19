@@ -7,8 +7,10 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Book, Review, User } from '@book-library/shared';
 import { routes } from '../src/App';
 import { createQueryClient } from '../src/api';
+import { bookFixture } from './bookFixture';
 
 const reader: User = { id: 'user1', name: 'June', email: 'june@example.com', role: 'USER' };
+const volunteer: User = { id: 'user2', name: 'Lee', email: 'lee@example.com', role: 'VOLUNTEER' };
 const fiction = {
   id: '0766e5ee-deb7-4d30-a811-fbbc3a32b519',
   name: 'Fiction',
@@ -22,21 +24,9 @@ const history = {
   name: 'History',
 };
 const book: Book = {
-  id: 'b38b4448-d5b7-4648-8b77-f9c033cd027d',
-  title: 'Middlemarch',
-  authors: [{ id: 'a1', name: 'George Eliot' }],
-  publishedYear: 1871,
-  coverUrl: null,
+  ...bookFixture,
   genres: [fiction],
-  description: null,
   createdBy: reader,
-  createdAt: '2025-07-01T00:00:00Z',
-  updatedAt: '2025-07-01T00:00:00Z',
-  permissions: { canEdit: true, canDelete: true },
-  isFavourite: false,
-  averageRating: null,
-  reviewCount: 0,
-  myReview: null,
 };
 const page = { items: [book], total: 1, nextCursor: null };
 const review: Review = {
@@ -215,7 +205,7 @@ it('restores a protected route after signing in and refreshes the account contro
 
 it('requires a title, author and genre, accepts a new author and preserves a blank year as null', async () => {
   const { interact } = openPage('/books/new', reader);
-  const submit = await screen.findByRole('button', { name: 'Add book' });
+  const submit = await screen.findByRole('button', { name: 'Suggest a book' });
   await screen.findByLabelText('Fiction');
   await interact.click(submit);
   expect(await screen.findByText('Title is required')).toBeVisible();
@@ -224,9 +214,13 @@ it('requires a title, author and genre, accepts a new author and preserves a bla
   await interact.type(screen.getByLabelText('Title'), 'Half Moon');
   await interact.type(screen.getByRole('combobox', { name: 'Authors' }), 'Mary  Read{Enter}');
   await interact.click(screen.getByLabelText('Fiction'));
-  fetchMock.mockResolvedValueOnce(Response.json({ ...book, title: 'Half Moon' }, { status: 201 }));
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ ...book, title: 'Half Moon', status: 'PENDING' }, { status: 201 }),
+  );
   await interact.click(submit);
   expect(await screen.findByRole('heading', { name: 'Half Moon' })).toBeVisible();
+  expect(screen.getByText('Submitted for review')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Write a review' })).not.toBeInTheDocument();
   const post = fetchMock.mock.calls.find(
     ([url, init]) => url === '/api/books' && init?.method === 'POST',
   );
@@ -241,11 +235,25 @@ it('requires a title, author and genre, accepts a new author and preserves a bla
 });
 
 it('sends a complete replacement when editing and waits for explicit delete confirmation', async () => {
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      ...book,
+      status: 'PENDING',
+      permissions: { canEdit: true, canDelete: true, canReview: false },
+    }),
+  );
   const { interact } = openPage(`/books/${book.id}/edit`, reader);
   const title = await screen.findByLabelText('Title');
   await interact.clear(title);
   await interact.type(title, 'Middlemarch revised');
-  fetchMock.mockResolvedValueOnce(Response.json({ ...book, title: 'Middlemarch revised' }));
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      ...book,
+      title: 'Middlemarch revised',
+      status: 'PENDING',
+      permissions: { canEdit: true, canDelete: true, canReview: false },
+    }),
+  );
   await interact.click(screen.getByRole('button', { name: 'Save changes' }));
   await screen.findByRole('heading', { name: 'Middlemarch revised' });
   const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
@@ -269,11 +277,101 @@ it('sends a complete replacement when editing and waits for explicit delete conf
 
 it('honors viewer permissions even if the book creator matches the current user', async () => {
   fetchMock.mockResolvedValueOnce(
-    Response.json({ ...book, permissions: { canEdit: false, canDelete: false } }),
+    Response.json({ ...book, permissions: { canEdit: false, canDelete: false, canReview: false } }),
   );
   openPage(`/books/${book.id}/edit`, reader);
   expect(await screen.findByText(/permission to edit/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+});
+
+it('keeps readers out of the review queue without requesting private suggestions', async () => {
+  openPage('/review-queue', reader);
+  expect(await screen.findByText(/Only volunteers and administrators/)).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Review queue' })).not.toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('shows the reason on a rejected suggestion and sends corrections back for review', async () => {
+  const rejected = {
+    ...book,
+    status: 'REJECTED',
+    rejectionReason: 'Please include the year.',
+    permissions: { canEdit: true, canDelete: true, canReview: false },
+  };
+  fetchMock.mockResolvedValueOnce(Response.json(rejected));
+  const { interact } = openPage(`/books/${book.id}`, reader);
+  expect(await screen.findByText(rejected.rejectionReason)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Write a review' })).not.toBeInTheDocument();
+  await interact.click(screen.getByRole('link', { name: 'Edit and resubmit' }));
+  await screen.findByLabelText('Fiction');
+  fetchMock.mockResolvedValueOnce(Response.json({ ...book, status: 'PENDING' }));
+  await interact.click(screen.getByRole('button', { name: 'Resubmit for review' }));
+  expect(await screen.findByText('Submitted for review')).toBeVisible();
+  expect(screen.queryByText(rejected.rejectionReason)).not.toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith(
+    `/api/books/${book.id}`,
+    expect.objectContaining({ method: 'PUT' }),
+  );
+});
+
+it('keeps rejection feedback after a failed request and removes the decision from the pending queue on success', async () => {
+  const pending = {
+    ...book,
+    status: 'PENDING',
+    permissions: { canEdit: true, canDelete: false, canReview: true },
+  };
+  let decided = false;
+  fetchMock.mockImplementation(async (url, init) => {
+    if (url === '/api/books?status=pending') {
+      const items = decided ? [] : [pending];
+      return Response.json({ items, total: items.length, nextCursor: null });
+    }
+    if (url === `/api/books/${book.id}/reject` && init?.method === 'POST') {
+      if (!decided) {
+        decided = true;
+        return new Response(null, { status: 503 });
+      }
+      return Response.json({ ...pending, status: 'REJECTED' });
+    }
+    throw new Error('Unexpected request');
+  });
+  const { interact } = openPage('/review-queue', volunteer);
+  await interact.click(await screen.findByRole('button', { name: 'Reject' }));
+  const input = screen.getByRole('textbox', { name: /Feedback for the reader/ });
+  await interact.type(input, '  Check the title  ');
+  const submit = screen.getByRole('button', { name: 'Reject book' });
+  await interact.click(submit);
+  expect(await screen.findByRole('alert')).toBeVisible();
+  expect(input).toHaveValue('  Check the title  ');
+  await interact.click(submit);
+  expect(await screen.findByText('No suggestions are waiting for review.')).toBeVisible();
+  expect(fetchMock).toHaveBeenCalledWith(
+    `/api/books/${book.id}/reject`,
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ reason: 'Check the title' }),
+    }),
+  );
+});
+
+it('approves a pending suggestion through the queue and refreshes the list', async () => {
+  const pending = {
+    ...book,
+    status: 'PENDING',
+    permissions: { canEdit: true, canDelete: false, canReview: true },
+  };
+  fetchMock
+    .mockResolvedValueOnce(Response.json({ ...page, items: [pending] }))
+    .mockResolvedValueOnce(Response.json(book))
+    .mockResolvedValueOnce(Response.json({ items: [], total: 0, nextCursor: null }));
+  const { interact } = openPage('/review-queue', volunteer);
+  await interact.click(await screen.findByRole('button', { name: 'Approve' }));
+  expect(await screen.findByText('No suggestions are waiting for review.')).toBeVisible();
+  expect(fetchMock).toHaveBeenCalledWith(
+    `/api/books/${book.id}/approve`,
+    expect.objectContaining({ method: 'POST' }),
+  );
 });
 
 it('shows the book title while the cover loads and if it fails', async () => {

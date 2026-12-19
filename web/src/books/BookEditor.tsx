@@ -3,7 +3,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { X } from 'lucide-react';
-import { bookInputSchema, LIMITS, type Book, type BookInput } from '@book-library/shared';
+import {
+  bookInputSchema,
+  LIMITS,
+  type Book,
+  type BookInput,
+  type User,
+} from '@book-library/shared';
 import { api, bookDetails, genres, RequestError, session } from '../api';
 import { BackLink, Loading, Missing, Problem } from '../components/Feedback';
 import { Field, fieldProps, showFormError } from '../components/Field';
@@ -32,10 +38,10 @@ export default function BookEditor() {
     if (!book.data.permissions.canEdit)
       return <Missing message="You don’t have permission to edit this book." />;
   }
-  return <BookForm book={book.data} key={id ?? 'new'} viewerId={viewer.data.id} />;
+  return <BookForm book={book.data} key={id ?? 'new'} viewer={viewer.data} />;
 }
 
-function BookForm({ book, viewerId }: { book?: Book; viewerId: string }) {
+function BookForm({ book, viewer }: { book?: Book; viewer: User }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -61,7 +67,10 @@ function BookForm({ book, viewerId }: { book?: Book; viewerId: string }) {
   const [title, authors, genreIds, url] = watch(['title', 'authors', 'genreIds', 'coverUrl']);
   const coverUrl = url && /^https?:\/\//i.test(url.trim()) ? url.trim() : null;
   const returnTo = book ? `/books/${book.id}` : '/';
-  const heading = book ? 'Edit book' : 'Add book';
+  const suggesting = !book && viewer.role === 'USER';
+  const resubmitting = book?.status === 'REJECTED' && !book.permissions.canReview;
+  const heading = book ? 'Edit book' : suggesting ? 'Suggest a book' : 'Add book';
+  const submitLabel = resubmitting ? 'Resubmit for review' : book ? 'Save changes' : heading;
   function addAuthor(name: string) {
     if (!authors.some((a) => a.toLowerCase() === name.toLowerCase())) {
       setValue('authors', [...authors, name], { shouldValidate: true });
@@ -70,11 +79,17 @@ function BookForm({ book, viewerId }: { book?: Book; viewerId: string }) {
   async function submit(input: BookInput) {
     try {
       const saved = book ? await api.update(book.id, input) : await api.create(input);
-      client.setQueryData(bookDetails(saved.id, viewerId).queryKey, saved);
+      client.setQueryData(bookDetails(saved.id, viewer.id).queryKey, saved);
       void client.invalidateQueries({ queryKey: ['books', 'catalog'] });
       void client.invalidateQueries({ queryKey: ['genres'] });
       void client.invalidateQueries({ queryKey: ['authors'] });
-      navigate(`/books/${saved.id}`, { replace: true, state });
+      navigate(`/books/${saved.id}`, {
+        replace: true,
+        state: {
+          ...state,
+          submitted: saved.status === 'PENDING' && (suggesting || resubmitting),
+        },
+      });
     } catch (error) {
       showFormError(error, setError);
     }
@@ -85,6 +100,18 @@ function BookForm({ book, viewerId }: { book?: Book; viewerId: string }) {
       <title>{`${heading} · Shelf`}</title>
       <BackLink to={returnTo}>{book ? 'Back to book' : 'Back to library'}</BackLink>
       <h1>{heading}</h1>
+      {suggesting && (
+        <p className="suggestion-note">
+          A volunteer or administrator will check your suggestion before it appears in the library.
+        </p>
+      )}
+      {resubmitting && book.rejectionReason && (
+        <p className="suggestion-note">
+          <strong>Reviewer feedback</strong>
+          <br />
+          {book.rejectionReason}
+        </p>
+      )}
       <form className="editor-layout" onSubmit={handleSubmit(submit)} noValidate>
         <div className="cover-preview">
           <Cover book={{ title, authors: authors.map((name) => ({ name })), coverUrl }} eager />
@@ -217,7 +244,7 @@ function BookForm({ book, viewerId }: { book?: Book; viewerId: string }) {
               type="submit"
               disabled={isSubmitting || !available.data}
             >
-              {isSubmitting ? 'Saving…' : book ? 'Save changes' : 'Add book'}
+              {isSubmitting ? 'Saving…' : submitLabel}
             </button>
           </div>
         </div>

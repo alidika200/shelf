@@ -1,0 +1,125 @@
+.book-status {
+  display: inline-block;
+  padding: 4px 10px;
+  background: #faedcd;
+  color: #784312;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.book-status[data-status='REJECTED'] {
+  background: #fbe7e1;
+  color: #8c3522;
+}
+.book-caption .book-status {
+  margin-top: 8px;
+}
+.submission-note {
+  margin-top: 18px;
+  padding: 16px;
+  background: var(--cream);
+  border-radius: 12px;
+}
+.submission-note strong {
+  display: block;
+  margin-top: 10px;
+}
+.submission-note p {
+  margin-top: 8px;
+  white-space: pre-wrap;
+}
+.suggestion-note {
+  max-width: 62ch;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.moderation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.detail .moderation-actions {
+  margin-top: 18px;
+}
+.moderation-actions dialog {
+  overflow-wrap: anywhere;
+}
+.review-queue {
+  max-width: 980px;
+}
+.queue-nav {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  gap: 24px;
+  margin-top: 18px;
+}
+.queue-nav a {
+  padding: 12px 0;
+  color: var(--muted);
+}
+.queue-nav a[aria-current] {
+  color: var(--green);
+  font-weight: 600;
+  border-bottom: 3px solid currentColor;
+}
+.queue-list {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 20px;
+}
+.queue-list li,
+.queue-book {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.queue-list li {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+}
+.queue-book {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.queue-book .cover {
+  flex: 0 0 82px;
+}
+.queue-book h2 {
+  font-size: 1.27rem;
+  margin: 6px 0 4px;
+}
+.queue-book:hover h2 {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.queue-book .muted {
+  font-size: 0.88rem;
+  margin-top: 5px;
+}
+@media (max-width: 1050px) {
+  .main-nav .queue-link {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .header-inner:has(.account-toggle) .main-nav {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .queue-list li {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .queue-book {
+    gap: 16px;
+  }
+  .queue-book .cover {
+    flex-basis: 70px;
+  }
+}
