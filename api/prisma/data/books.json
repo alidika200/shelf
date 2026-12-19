@@ -76,19 +76,6 @@
   ],
   "books": [
     {
-      "openLibraryKey": "/works/OL100203W",
-      "title": "Sister Carrie",
-      "authors": [
-        "Theodore Dreiser"
-      ],
-      "publishedYear": 1900,
-      "coverId": 9330145,
-      "description": "Young Caroline Meeber leaves home for the first time and experiences work, love, and the pleasures and responsibilities of independence in late-nineteenth-century Chicago and New York.",
-      "genres": [
-        "psychology"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL100672W",
       "title": "Candide",
       "authors": [
@@ -133,32 +120,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL103123W",
-      "title": "Fahrenheit 451",
-      "authors": [
-        "Ray Bradbury"
-      ],
-      "publishedYear": 1953,
-      "coverId": 12993656,
-      "description": "Fahrenheit 451 is a 1953 dystopian novel by American writer Ray Bradbury. Often regarded as one of his best works, the novel presents a future American society where books are outlawed and \"firemen\" burn any that are found. The book's tagline explains the title as \"'the temperature at which book paper catches fire, and burns\": the autoignition temperature of paper. The lead character, Guy Montag, is a fireman who becomes disillusioned with his role of censoring literature and destroying knowledge, eventually quitting his job and committing himself to the preservation of literary and cultural writings.\n\nThe novel has been the subject of interpretations focusing on the historical role of book burning in suppressing dissenting ideas for change. In a 1956 radio interview, Bradbury said that he wrote Fahrenheit 451 because of his concerns at the time (during the McCarthy era) about the threat of book burning in the United States. In later years, he described the book as a commentary on how mass media reduces interest in reading literature.\n\nIn 1954, Fahrenheit 451 won the American Academy of Arts and Letters Award in Literature and the Commonwealth Club of California Gold Medal. It later won the Prometheus \"Hall of Fame\" Award in 1984 and a \"Retro\" Hugo Award, one of a limited number of Best Novel Retro Hugos ever given, in 2004. Bradbury was honored with a Spoken Word Grammy nomination for his 1976 audiobook version.\n\n---",
-      "genres": [
-        "science-fiction"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL10432709W",
-      "title": "Братья Карамазовы",
-      "authors": [
-        "Фёдор Достоевский"
-      ],
-      "publishedYear": 1880,
-      "coverId": 8272336,
-      "description": "The Brothers Karamazov, Dostoevsky’s crowning achievement, is a tale of patricide and family rivalry that embodies the moral and spiritual dissolution of an entire society (Russia in the 1870s). It created a national furor comparable only to the excitement stirred by the publication, in 1866, of Crime and Punishment. To Dostoevsky, The Brothers Karamazov captured the quintessence of Russian character in all its exaltation, compassion, and profligacy. Significantly, the book was on Tolstoy’s bedside table when he died. Readers in every language have since accepted Dostoevsky’s own evaluation of this work and have gone further by proclaiming it one of the few great novels of all ages and countries.",
-      "genres": [
-        "science"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL1063588W",
       "title": "Les Misérables",
       "authors": [
@@ -188,19 +149,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL107195W",
-      "title": "The Pilgrim's Progress",
-      "authors": [
-        "John Bunyan"
-      ],
-      "publishedYear": 1678,
-      "coverId": 8229224,
-      "description": "Bunyan's allegory uses the everyday world of common experience as a metaphor for the spiritual journey of the soul toward God. The hero, Christian, encounters many obstacles in his quest: the Valley of the Shadow of Death, Vanity Fair, Doubting Castle, the Wicket Gate, as well as those who tempt him from his path (e.g., Talkative, Mr. Worldly Wiseman, the Giant Despair). But in the end he reaches Beulah Land, where he awaits the crossing of the river of death and his entry into the heavenly city. \"Pilgrim's Progress\" was enormously influential not only as a best-selling inspirational tract in the late 17th century, but as an ancestor of the 18th-century English novel, and many of its themes and ideas have entered permanently into Western culture.",
-      "genres": [
-        "biography"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL1088770W",
       "title": "The Blue Fairy Book",
       "authors": [
@@ -226,19 +174,6 @@
         "biography",
         "classics",
         "fantasy"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL1095397W",
-      "title": "Shirley",
-      "authors": [
-        "Charlotte Brontë"
-      ],
-      "publishedYear": 1800,
-      "coverId": 11024634,
-      "description": "<p><i>Shirley</i>, published in 1849, was <a href=\"https://standardebooks.org/ebooks/charlotte-bronte\">Charlotte Brontë’s</a> second novel after <i><a href=\"https://standardebooks.org/ebooks/charlotte-bronte/jane-eyre\">Jane Eyre</a></i>. Published under her pseudonym of “Currer Bell,” it differs in several respects from that earlier work. It is written in the third person with an omniscient narrator, rather than the first-person of <i>Jane Eyre</i>, and incorporates the themes of industrial change and the plight of unemployed workers. It also features strong pleas for the recognition of women’s intellect and right to their independence of thought and action.</p>\n\t\t\t<p>Set in the West Riding of Yorkshire during the Napoleonic period of the early 19th Century, the novel describes the confrontations between textile manufacturers and organized groups of workers protesting the introduction of mechanical looms. Three characters stand out: Robert Moore, a mill-owner determined to introduce modern methods despite sometimes violent opposition; his young cousin Caroline Helstone, who falls deeply in love with Robert; and Shirley Keeldar, a rich heiress who comes to live in the estate of Fieldhead, on whose land Robert’s mill stands. Robert’s business is in trouble, not so much because of the protests of the workers but because of a government decree which prevents him selling his finished cloth overseas during the duration of the war with Napoleon. He receives a loan from Miss Keeldar, and her interest in him seems to be becoming a romantic one, much to the distress of Caroline, who pines away for lack of any sign of affection from Robert.</p>\n\t\t\t<p>Shirley Keeldar is a remarkable female character for the time: strong, very independent-minded, dismissive of much of the standard rules of society, and determined to decide on her own future. Interestingly, up to this point, the name “Shirley” was almost entirely a male name; Shirley’s parents had hoped for a boy.",
-      "genres": [
-        "historical-fiction"
       ]
     },
     {
@@ -301,19 +236,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL1103093W",
-      "title": "Cranford",
-      "authors": [
-        "Elizabeth Cleghorn Gaskell"
-      ],
-      "publishedYear": 1853,
-      "coverId": 5188445,
-      "description": "<p><i>Cranford</i> was first serialized in <a href=\"https://standardebooks.org/ebooks/charles-dickens\">Charles Dickens’</a> magazine <i>Household Words</i> between 1851 and 1853. The structureless nature of the stories, and the fact that <a href=\"https://standardebooks.org/ebooks/elizabeth-gaskell\">Gaskell</a> was busy writing her novel <i>Ruth</i> at the time the <i>Cranford</i> shorts were being published, suggests that she didn’t initially plan for <i>Cranford</i> to be a cohesive novel.</p>\n\t\t\t<p>The short vignettes follow the activities of the society in the fictional small English country town of Cranford. Gaskell drew from her own childhood in Knutsford to imbue her settings and characters with a nostalgic quality in a time when the societies and styles portrayed were already going out of fashion.</p>\n\t\t\t<p>Though not especially popular at the time of publication, <i>Cranford</i> has since gained an immense following, including at least three television adaptations.</p>",
-      "genres": [
-        "romance"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL1112413W",
       "title": "The description of a new world",
       "authors": [
@@ -366,19 +288,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL1159648W",
-      "title": "The Golden Bough",
-      "authors": [
-        "James George Frazer"
-      ],
-      "publishedYear": 1890,
-      "coverId": 8876695,
-      "description": "Wikipedia - \"The Golden Bough: A Study in Comparative Religion (retitled The Golden Bough: A Study in Magic and Religion in its second edition) is a wide-ranging, comparative study of mythology and religion, written by the Scottish anthropologist Sir James George Frazer. The Golden Bough was first published in two volumes in 1890; in three volumes in 1900; and in twelve volumes in the third edition, published 1906–1915. It has also been published in several different one-volume abridgments. The work was for a wide literate audience raised on tales as told in such publications as Thomas Bulfinch's The Age of Fable, or Stories of Gods and Heroes (1855). The influence of The Golden Bough on contemporary European literature and thought has been substantial.\"",
-      "genres": [
-        "science"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL1168007W",
       "title": "Animal Farm",
       "authors": [
@@ -405,19 +314,6 @@
         "fantasy",
         "psychology",
         "science"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL1176822W",
-      "title": "After London",
-      "authors": [
-        "Richard Jefferies"
-      ],
-      "publishedYear": 1885,
-      "coverId": 2841895,
-      "description": null,
-      "genres": [
-        "science-fiction"
       ]
     },
     {
@@ -464,22 +360,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL1262495W",
-      "title": "Pensées",
-      "authors": [
-        "Blaise Pascal",
-        "Philippe Sellier",
-        "William Finlayson Trotter"
-      ],
-      "publishedYear": 1670,
-      "coverId": 6550324,
-      "description": "\"Blaise Pascal, the precociously brilliant contemporary of Descartes, was a gifted mathematician and physicist, but it is his unfinished apologia for the Christian religion upon which his reputation now rests. The Pensees is a collection of philosophical fragments, notes and essays in which he explores the contradictions of human nature in psychological, social, metaphysical and, above all, theological terms. Mankind emerges from Pascal's analysis as a wretched and desolate creature within an impersonal universe, but also as a being whose existence can be transformed through faith in God's grace. This masterly translation conveys Pascal's disarmingly personal tone and captures all the fire and passion of the original. Also contained in this volume are a comparison between different editions, appendices and a bibliography.\". - Back Cover.",
-      "genres": [
-        "philosophy",
-        "science"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL12791W",
       "title": "My Ántonia",
       "authors": [
@@ -518,32 +398,6 @@
       "description": "Meditations is a collection of personal reflections and notes by the Roman Emperor Marcus Aurelius (reigned 161 to 180 AD), offering a profound look into the philosophy of Stoicism. It was never intended for publication, making it a raw and intimate self-help manual for the emperor during his campaigns and rule. The central theme revolves around living a good, rational, and virtuous life in harmony with nature and the cosmos.\nAurelius continually reminds himself that everything in the universe is constantly changing and fleeting, urging the reader to accept the impermanence of life and the inevitability of death. He stresses the importance of focusing on what one can control—namely, their own thoughts and actions—and accepting everything else with tranquility, including the behavior of others and external events. This inner fortress of the mind is the only true source of peace.\nThe book emphasizes duty and service to the greater community. As a rational being, one's purpose is to act justly and benevolently towards fellow humans. Aurelius encourages practicing humility, rising above petty insults, and viewing difficulties as opportunities for growth and the exercise of virtue. He advocates for an objective, detached perspective on all things, stripping away subjective judgment to see the world as it truly is. Ultimately, Meditations is a powerful, timeless guide on how to face adversity, manage emotions, maintain personal integrity, and find contentment through disciplined, rational self-examination and adherence to virtue.",
       "genres": [
         "philosophy"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL1348798W",
-      "title": "Henry IV, Part 1",
-      "authors": [
-        "William Shakespeare"
-      ],
-      "publishedYear": 1598,
-      "coverId": 116833,
-      "description": "Presents the original text of Shakespeare's play side by side with a modern version, discusses the author and the theater of his time, and provides quizzes and other study activities.",
-      "genres": [
-        "history"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL1352095W",
-      "title": "The Lost Stradivarius",
-      "authors": [
-        "John Meade Falkner"
-      ],
-      "publishedYear": 1895,
-      "coverId": 893465,
-      "description": null,
-      "genres": [
-        "science-fiction"
       ]
     },
     {
@@ -814,19 +668,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL15437W",
-      "title": "Lilith",
-      "authors": [
-        "George MacDonald"
-      ],
-      "publishedYear": 1895,
-      "coverId": 14364546,
-      "description": "Lilith, written by the father of fantasy literature, George MacDonald, was first published in 1895. Its importance was recognized in its later revival in paperback by Ballantine Books as the fifth volume of the celebrated Ballantine Adult Fantasy series in September, 1969. Lilith is considered among the darkest of MacDonald's works, and among the most profound. It is a story concerning the nature of life, death and salvation. Many believe MacDonald is arguing for Christian universalism, or the idea that all will eventually be saved.",
-      "genres": [
-        "romance"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL15448W",
       "title": "The Princess and Curdie",
       "authors": [
@@ -899,19 +740,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL15692719W",
-      "title": "Der Antichrist",
-      "authors": [
-        "Friedrich Nietzsche"
-      ],
-      "publishedYear": 1895,
-      "coverId": 1759313,
-      "description": "\"Here is Friedrich Nietzsche's great masterpiece The Anti-Christ, wherein Nietzsche attacks Christianity as a blight on humanity. This classic is essential reading for anyone wishing to understand Nietzsche and his place within the history of philosophy ...\"--Description from www.amazon.com",
-      "genres": [
-        "philosophy"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL16333W",
       "title": "Leaves of Grass",
       "authors": [
@@ -939,19 +767,6 @@
         "classics",
         "history",
         "mystery"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL17440W",
-      "title": "Ayesha",
-      "authors": [
-        "H. Rider Haggard"
-      ],
-      "publishedYear": 1900,
-      "coverId": 12640128,
-      "description": "Guided by a vision, an Englishman and his companion search the mountains of Asia for the reincarnation of an ancient Egyptian priestess.",
-      "genres": [
-        "romance"
       ]
     },
     {
@@ -1038,19 +853,6 @@
       "description": null,
       "genres": [
         "thriller"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL176086W",
-      "title": "Basil",
-      "authors": [
-        "Wilkie Collins"
-      ],
-      "publishedYear": 1852,
-      "coverId": 12968342,
-      "description": null,
-      "genres": [
-        "mystery"
       ]
     },
     {
@@ -1152,19 +954,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL18411W",
-      "title": "The Lost Princess of Oz",
-      "authors": [
-        "L. Frank Baum"
-      ],
-      "publishedYear": 1917,
-      "coverId": 854819,
-      "description": "When Princess Ozma and all the magic of the Land of Oz are mysteriously stolen away, Dorothy and the other residents of Oz are determined to find their missing ruler and the thief responsible for her disappearance.",
-      "genres": [
-        "fantasy"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL18412W",
       "title": "Dorothy and the Wizard in Oz",
       "authors": [
@@ -1219,19 +1008,6 @@
       "genres": [
         "biography",
         "childrens"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL19908W",
-      "title": "Kim",
-      "authors": [
-        "Rudyard Kipling"
-      ],
-      "publishedYear": 1901,
-      "coverId": 1053011,
-      "description": "Kim is Rudyard Kipling's story of an orphan born in colonial India and torn between love for his native India and the demands of Imperial loyalty to his Irish-English heritage and to the British Secret Service. Long recognized as Kipling's finest work, Kim was a key factor in his winning the Nobel Prize for Literature in 1907.",
-      "genres": [
-        "history"
       ]
     },
     {
@@ -1481,19 +1257,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL258656W",
-      "title": "Cymbeline",
-      "authors": [
-        "William Shakespeare"
-      ],
-      "publishedYear": 1734,
-      "coverId": 8997203,
-      "description": "Cymbeline, King of Britain is one of the best-known works of William Shakespeare. It is a romantic play interwoven with war and tragedy. It revolves around Cymbeline and his daughter, Imogen. Imogen does not abide by her father's wishes and marries a lowborn gentleman, Posthumous. After their marriage, Posthumous is banished from Britain, and Imogen is held as a prisoner in the palace. As the play unfolds, the evil plots of the queen, Imogen's stepmother, the jealousy of Posthumous, and the loyalty of Imogen come to light.",
-      "genres": [
-        "history"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL258713W",
       "title": "Henry VI, Part 3",
       "authors": [
@@ -1620,19 +1383,6 @@
         "childrens",
         "classics",
         "history"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL262426W",
-      "title": "The Case-Book of Sherlock Holmes",
-      "authors": [
-        "Arthur Conan Doyle"
-      ],
-      "publishedYear": 1927,
-      "coverId": 8350410,
-      "description": "The Illustrious Client\nThe Blanched Soldier\nThe Adventure Of The Mazarin Stone\nThe Adventure of the Three Gables\nThe Adventure of the Sussex Vampire\nThe Adventure of the Three Garridebs\nThe Problem of Thor Bridge\nThe Adventure of the Creeping Man\nThe Adventure of the Lion's Mane\nThe Adventure of the Veiled Lodger\nThe Adventure of Shoscombe Old Place\nThe Adventure of the Retired Colourman",
-      "genres": [
-        "thriller"
       ]
     },
     {
@@ -1774,19 +1524,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL26492W",
-      "title": "The Autobiography of Benjamin Franklin",
-      "authors": [
-        "Benjamin Franklin"
-      ],
-      "publishedYear": 1791,
-      "coverId": 5647361,
-      "description": "Few men could compare to Benjamin Franklin. Virtually self-taught, he excelled as an athlete, a man of letters, a printer, a scientist, a wit, an inventor, an editor, and a writer, and he was probably the most successful diplomat in American history. David Hume hailed him as the first great philosopher and great man of letters in the New World.\n\nWritten initially to guide his son, Franklin's autobiography is a lively, spellbinding account of his unique and eventful life. Stylistically his best work, it has become a classic in world literature, one to inspire and delight readers everywhere.",
-      "genres": [
-        "biography"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL26668762W",
       "title": "Jo's Boys",
       "authors": [
@@ -1828,19 +1565,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL2681032W",
-      "title": "The Evil Shepherd",
-      "authors": [
-        "Edward Phillips Oppenheim"
-      ],
-      "publishedYear": 1922,
-      "coverId": 12648419,
-      "description": "Francis Ledsam, alert, well-satisfied with himself and the world, the echo of a little buzz of congratulations still in his ears, paused on the steps of the modern Temple of Justice to light a cigarette before calling for a taxi to take him to his club. Visions of a whisky and soda - his throat was a little parched  - and a rubber of easy-going bridge at his favourite table, were already before his eyes.",
-      "genres": [
-        "thriller"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL27479W",
       "title": "The Two Towers",
       "authors": [
@@ -1879,19 +1603,6 @@
       "description": "One Ring to rule them all, One Ring to find them, One Ring to bring them all and in the darkness bind them.\n\n“A unique, wholly realized other world, evoked from deep in the well of Time, massively detailed, absorbingly entertaining, profound in meaning.”—The New York Times\n\nIn ancient times the Rings of Power were crafted by the Elven-smiths, and Sauron, the Dark Lord, forged the One Ring, filling it with his own power so that he could rule all others. But the One Ring was taken from him, and though he sought it throughout Middle-earth, it remained lost to him. After many ages it fell into the hands of Bilbo Baggins, as told in The Hobbit. In a sleepy village in the Shire, young Frodo Baggins finds himself faced with an immense task, as his elderly cousin Bilbo entrusts the Ring to his care. Frodo must leave his home and make a perilous journey across Middle-earth to the Cracks of Doom, there to destroy the Ring and foil the Dark Lord in his evil purpose.",
       "genres": [
         "young-adult"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL276365W",
-      "title": "The Portrait of a Lady",
-      "authors": [
-        "Henry James"
-      ],
-      "publishedYear": 1881,
-      "coverId": 3352367,
-      "description": "Young American Isabel Archer charms European society, but falls prey to the machinations of a calculating older woman.",
-      "genres": [
-        "psychology"
       ]
     },
     {
@@ -2019,19 +1730,6 @@
       "publishedYear": 1995,
       "coverId": 8747028,
       "description": "In a landmark epic of fantasy and storytelling, Philip Pullman invites readers into a world as convincing and thoroughly realized as Narnia, Earthsea, or Redwall. Here lives an orphaned ward named Lyra Belacqua, whose carefree life among the scholars at Oxford's Jordan College is shattered by the arrival of two powerful visitors. First, her fearsome uncle, Lord Asriel, appears with evidence of mystery and danger in the far North, including photographs of a mysterious celestial phenomenon called Dust and the dim outline of a city suspended in the Aurora Borealis that he suspects is part of an alternate universe. He leaves Lyra in the care of Mrs. Coulter, an enigmatic scholar and explorer who offers to give Lyra the attention her uncle has long refused her. In this multilayered narrative, however, nothing is as it seems. Lyra sets out for the top of the world in search of her kidnapped playmate, Roger, bearing a rare truth-telling instrument, the compass of the title. All around her children are disappearing—victims of so-called \"Gobblers\"—and being used as subjects in terrible experiments that separate humans from their daemons, creatures that reflect each person's inner being. And somehow, both Lord Asriel and Mrs. Coulter are involved.",
-      "genres": [
-        "young-adult"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL2965102W",
-      "title": "The Curious Incident of the Dog in the Night-Time",
-      "authors": [
-        "Mark Haddon"
-      ],
-      "publishedYear": 2002,
-      "coverId": 7890719,
-      "description": "This is Christopher's murder mystery story. There are no lies in this story because Christopher can't tell lies. Christopher does not like strangers or the colours yellow or brown or being touched. On the other hand, he knows all the countries in the world and their capital cities and every prime number up to 7507. When Christohper decides to find out who killed the neighbour's dog, his mystery story becomes more complicated than he could ever have predicted.",
       "genres": [
         "young-adult"
       ]
@@ -2253,19 +1951,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL362676W",
-      "title": "All's Well That Ends Well",
-      "authors": [
-        "William Shakespeare"
-      ],
-      "publishedYear": 1734,
-      "coverId": 7338455,
-      "description": "\"For this updated edition, Alexander Leggatt has written a wholly new introduction to Russell Fraser's edition of one of Shakespeare's most puzzling, ambiguous and demanding plays. Leggatt's interest in performance informs his introduction and his account of the instability of the main characters. He offers a full, illustrated and thoughtful account of the play's critical and theatrical fortunes to the end of the twentieth century, and of our experience as an audience of seeing and hearing it performed. An updated reading list completes the edition.\"--Jacket.",
-      "genres": [
-        "history"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL362684W",
       "title": "Richard III",
       "authors": [
@@ -2322,32 +2007,6 @@
         "humor",
         "science",
         "science-fiction"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL362695W",
-      "title": "Antony and Cleopatra",
-      "authors": [
-        "William Shakespeare"
-      ],
-      "publishedYear": 1734,
-      "coverId": 8222096,
-      "description": "A magnificent drama of love and war, this riveting tragedy presents one of Shakespeare's greatest female characters--the seductive, cunning Egyptian queen Cleopatra.  The Roman leader Mark Antony, a virtual prisoner of his passion for her, is a man torn between pleasure and virtue, between sensual indolence and duty . . . between an empire and love.  Bold, rich, and splendid in its setting and emotions, Antony And Cleopatra ranks among Shakespeare's supreme achievements.From the Paperback edition.and the narrator vinay has explained what the intension in the relationship between antony and cleopatra",
-      "genres": [
-        "history"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL362699W",
-      "title": "The Tempest",
-      "authors": [
-        "William Shakespeare"
-      ],
-      "publishedYear": 1611,
-      "coverId": 8155661,
-      "description": "The Tempest is a play by William Shakespeare, believed to have been written in 1610–11, and thought by many critics to be the last play that Shakespeare wrote alone. It is set on a remote island, where Prospero, the rightful Duke of Milan, plots to restore his daughter Miranda to her rightful place using illusion and skilful manipulation. He conjures up a storm, the eponymous tempest, to lure his usurping brother Antonio and the complicit King Alonso of Naples to the island. There, his machinations bring about the revelation of Antonio's lowly nature, the redemption of the King, and the marriage of Miranda to Alonso's son, Ferdinand.",
-      "genres": [
-        "history"
       ]
     },
     {
@@ -2476,20 +2135,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL39349W",
-      "title": "Mrs. Dalloway",
-      "authors": [
-        "Virginia Woolf"
-      ],
-      "publishedYear": 1925,
-      "coverId": 6397580,
-      "description": "Virginia Woolf’s novel chronicles a day in the life of Clarissa Dalloway, a politician’s wife in 1920s London, as she prepares to host a party that evening. The narrative follows Clarissa’s thoughts (and sometimes those of people she meets) as she goes about her errands, and events in the day remind her of her youth and friendships from the past. As the book progresses characters from the past emerge, igniting old feelings and making Clarissa question the life she has created for herself.\n\nMrs. Dalloway became the inspiration for Michael Cunningham’s 1998 novel The Hours.",
-      "genres": [
-        "psychology",
-        "romance"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL39396W",
       "title": "To the Lighthouse",
       "authors": [
@@ -2540,19 +2185,6 @@
       "genres": [
         "horror",
         "mystery"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL413674W",
-      "title": "Tom Sawyer Abroad",
-      "authors": [
-        "Mark Twain"
-      ],
-      "publishedYear": 1894,
-      "coverId": 9162125,
-      "description": "Tom's plan to become famous involves Huck Finn and his friend Jim in a crusade to the Holy Land by balloon ascension.",
-      "genres": [
-        "humor"
       ]
     },
     {
@@ -2828,19 +2460,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL472073W",
-      "title": "Murder on the Links",
-      "authors": [
-        "Agatha Christie"
-      ],
-      "publishedYear": 1923,
-      "coverId": 14582832,
-      "description": "Belgian detective Hercule Poirot is summoned to France after receiving a distressing letter with a urgent cry for help. Upon his arrival in Merlinville-sur-Mer, the investigator finds the man who penned the letter, the South American millionaire Monsieur Renauld, stabbed to death and his body flung into a freshly dug open grave on the golf course adjoining the property. Meanwhile the millionaire's wife is found bound and gagged in her room. Apparently, it seems that Renauld and his wife were victims of a failed break-in, resulting in Renauld's kidnapping and death.\n\nThere's no lack of suspects: his wife, whose dagger served as the weapon; his embittered son, who would have killed for independence; and his mistress, who refused to be ignored - and each felt deserving of the dead man's fortune. The police think they've found the cumprit. But Poirot has his doubts. Why is the dead man wearing an overcoat that is too big for him? And who was the impassioned love-letter in the pocket for? Before Poirot can answer these questions, the case is turned upside down by the discovery of a second, identically murdered corpse...",
-      "genres": [
-        "thriller"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL472715W",
       "title": "The Mysterious Affair at Styles",
       "authors": [
@@ -2869,19 +2488,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL47752W",
-      "title": "The wood beyond the world",
-      "authors": [
-        "William Morris"
-      ],
-      "publishedYear": 1894,
-      "coverId": 5895767,
-      "description": "<p><a href=\"https://standardebooks.org/ebooks/william-morris\">William Morris</a> is famous in no small part for his contributions to defining the genre of modern fantasy literature, and <i>The Wood Beyond the World</i> is a classic example of that influence. Written in a purposefully-antiquated prose style reminiscent of Sir Thomas Malory or other aged fairy tales, <i>The Wood Beyond the World</i> can be difficult for some readers; but those who follow through will enjoy a charming and influential series of picaresque adventures.</p>\n\t\t\t<p>The book follows Golden Walter, a man leaving home who finds himself swept away to an enchanted land. He encounters a fair maiden who is trapped by an enchantress and her consort. Walter must, like all good heroes, save the maiden and see if they can make it to happily ever after.</p>",
-      "genres": [
-        "science-fiction"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL485504W",
       "title": "Riders of the Purple Sage",
       "authors": [
@@ -2905,19 +2511,6 @@
       "description": "Mr. Gryce leads his young police detective protégé to face his first nemesis. A young girl who is more than she appears has gone missing from a local household. Even for the rising young police detective, who was universally acknowledged by the force as the most astute man for mysterious and unprecedented cases, this mystery is complex - it seems everyone has something to hide, and the detectives must figure out who is hiding sinister motives rather than family secrets.\n******************************************************************************************************************************************************************\n\"Talking of sudden disappearances the one you mention of Hannah in that Leavenworth case of ours, is not the only remarkable one which has come under my direct notice. Indeed, I know of another that in some respects, at least, surpasses that in points of interest, and if you will promise not to inquire into the real names of the parties concerned, as the affair is a secret, I will relate you my experience regarding it.",
       "genres": [
         "thriller"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL492658W",
-      "title": "The Lightning Thief",
-      "authors": [
-        "Rick Riordan"
-      ],
-      "publishedYear": 2005,
-      "coverId": 7239831,
-      "description": "Twelve-year-old Percy Jackson is on the most dangerous quest of his life.  With the help of a satyr and a daughter of Athena, Percy must journey across the United States to catch a thief who has stolen the original weapon of mass destruction—Zeus’ master bolt.  Along the way, he must face a host of mythological enemies determined to stop him.  Most of all, he must come to terms with a father he has never known, and an Oracle that has warned him of betrayal by a friend.",
-      "genres": [
-        "young-adult"
       ]
     },
     {
@@ -2950,20 +2543,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL502943W",
-      "title": "Godfrey of Bulloigne",
-      "authors": [
-        "Torquato Tasso",
-        "Marzio Pieri"
-      ],
-      "publishedYear": 1581,
-      "coverId": 5954727,
-      "description": "translated into English Spenserian verse from the Italian of Tasso : together with a life of the author, interspersed with translations of his verses to the Princess Leonora of Este, and a list of English crusaders",
-      "genres": [
-        "poetry"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL50348W",
       "title": "Fables",
       "authors": [
@@ -2989,33 +2568,6 @@
         "adventure",
         "biography",
         "classics"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL503861W",
-      "title": "Satyricon",
-      "authors": [
-        "Petronius",
-        "Vittorio de Simone"
-      ],
-      "publishedYear": 1575,
-      "coverId": 6060585,
-      "description": "An incomplete Roman novel believed to have been written by Gaius Petronius Arbiter. What remains of the novel is a picaresque story concerning the narrator’s battle to keep his lover, a handsome sixteen year old boy, away from his many rivals.",
-      "genres": [
-        "humor"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL505730W",
-      "title": "The Magician",
-      "authors": [
-        "William Somerset Maugham"
-      ],
-      "publishedYear": 1908,
-      "coverId": 2789948,
-      "description": "Stunningly rejacketed as part of a major reinvention of this neglected 20th century masterSet in the bohemian cafe society of Paris at the turn of the nineteenth century, Maugham's exploration of hypnotism and the occult was inspired by the sinister black magician Aleister Crowley. At the start of this compulsive gothic horror story, Arthur and his beautiful, innocent fiancee Margaret look forward to an idyllic life together, until they encounter the mesmerising and repulsive Oliver Haddo...",
-      "genres": [
-        "horror"
       ]
     },
     {
@@ -3335,19 +2887,6 @@
       "publishedYear": 1964,
       "coverId": 573770,
       "description": null,
-      "genres": [
-        "science-fiction"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL61825W",
-      "title": "The Coming Race",
-      "authors": [
-        "Edward Bulwer Lytton, Baron Lytton"
-      ],
-      "publishedYear": 1871,
-      "coverId": 2751882,
-      "description": "The Coming Race, an early science-fiction work, with its superman race the Vril-ya descended from the same ancestors as the great Aryan family, from which in varied streams has flowed the dominant civilization of the world spawned a occult secret society known as the Vril Society or Luminous Lodge - its philosphy and swastika symbol profoundly influenced the Nazis.     Please Note:  This book has been reformatted to be easy to read in true text, not scanned images that can sometimes be difficult to decipher.  The Microsoft eBook has a contents page linked to the chapter headings for easy navigation. The Adobe eBook has bookmarks at chapter headings and is printable up to two full copies per year.  Both versions are text searchable.",
       "genres": [
         "science-fiction"
       ]
@@ -3801,19 +3340,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL76483W",
-      "title": "The Wisdom of Father Brown",
-      "authors": [
-        "Gilbert Keith Chesterton"
-      ],
-      "publishedYear": 1913,
-      "coverId": 2598178,
-      "description": "\"And the young woman of the house,\" asked Dr. Hood, with huge and silent amusement, \"what does she want?\" \"Why, she wants to marry him,\" cried Father Brown, sitting up eagerly. \"That is just the awful complication.\" \"It is indeed a hideous enigma,\" said Dr. Hood. \"This young James Todhunter,\" continued the cleric, \"is a very decent man so far as I know; but then nobody knows very much. He is a bright, brownish little fellow, agile like a monkey, clean-shaven like an actor, and obliging like a born courtier. He seems to have quite a pocketful of money, but nobody knows what his trade is. Mrs. MacNab, therefore (being of a pessimistic turn), is quite sure it is something dreadful, and probably connected with dynamite.",
-      "genres": [
-        "mystery"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL76487W",
       "title": "The Man Who Was Thursday",
       "authors": [
@@ -3883,19 +3409,6 @@
       ]
     },
     {
-      "openLibraryKey": "/works/OL77744W",
-      "title": "Anne of Avonlea",
-      "authors": [
-        "Lucy Maud Montgomery"
-      ],
-      "publishedYear": 1909,
-      "coverId": 14638062,
-      "description": "The second story in the ever-popular Anne of Green Gables series.Now Anne is half past sixteen and she's ready to begin a new life teaching in her old school. She's as feisty as ever and is fiercely determined to inspire young hearts with her own ambitions. But some of her pupils are as boisterous and high-spirited as Anne, and so life in her Avonlea classroom becomes a lesson in discovery and adventure . . .",
-      "genres": [
-        "history"
-      ]
-    },
-    {
       "openLibraryKey": "/works/OL77746W",
       "title": "Anne of Green Gables",
       "authors": [
@@ -3921,19 +3434,6 @@
       "description": "New adventures lie ahead for Anne Shirley as she packs her bags, waves goodbye to childhood, and heads for Redmond College. With her old friend Prissy Grant waiting in the bustling city of Kingsport, and frivolous new pal Philippa Gordon at her side, Anne spreads her wings and discovers life on her own terms, filled with surprises: the joys of sharing a house with her irrepressible friends, her very first sale of a story - and a marriage proposal from the worst fellow imaginable!",
       "genres": [
         "romance"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL77764W",
-      "title": "Anne's House of Dreams",
-      "authors": [
-        "Lucy Maud Montgomery"
-      ],
-      "publishedYear": 1917,
-      "coverId": 14640440,
-      "description": "Anne and her new husband Gilbert move into their first home and start a family.",
-      "genres": [
-        "history"
       ]
     },
     {
@@ -4003,19 +3503,6 @@
         "biography",
         "history",
         "science"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL79353W",
-      "title": "An essay on man",
-      "authors": [
-        "Alexander Pope"
-      ],
-      "publishedYear": 1733,
-      "coverId": 14538511,
-      "description": "\"Voltaire called it \"the most sublime didactic poem ever written in any language.\" Rousseau rhapsodized about its intellectual consolations. Kant recited long passages of it from memory during his lectures. And Adam Smith and David Hume drew inspiration from it in their writings. This was Alexander Pope's Essay on Man (1733-34), a masterpiece of philosophical poetry, one of the most important and controversial works of the Enlightenment, and one of the most widely read, imitated, and discussed poems of eighteenth-century Europe and America. This volume, which presents the first major new edition of the poem in more than fifty years, introduces this essential work to a new generation of readers, recapturing the excitement and illuminating the debates it provoked from the moment of its publication. Echoing Milton's purpose in Paradise Lost, Pope says his aim in An Essay on Man is to \"vindicate the ways of God to man\"--To explain the existence of evil and explore man's place in the universe. In a comprehensive introduction, Tom Jones describes the poem as an investigation of the fundamental question of how people should behave in a world they experience as chaotic, but which they suspect to be orderly from some higher point of view. The introduction provides a thorough discussion of the poem's attitudes, themes, composition, context, and reception, and reassesses the work's place in history. Extensive annotations to the text explain references and allusions. The result is the most accessible, informative, and reader-friendly edition of the poem in decades and an invaluable book for students and scholars of eighteenth-century literature and thought.\"--",
-      "genres": [
-        "poetry"
       ]
     },
     {
@@ -4131,19 +3618,6 @@
         "adventure",
         "childrens",
         "historical-fiction"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL82536W",
-      "title": "Harry Potter and the Prisoner of Azkaban",
-      "authors": [
-        "J. K. Rowling"
-      ],
-      "publishedYear": 1999,
-      "coverId": 10580435,
-      "description": "For Harry Potter, it’s the start of another far-from-ordinary year at Hogwarts when the Knight Bus crashes through the darkness and comes to an abrupt halt in front of him.\n\nIt turns out that Sirius Black, mass-murderer and follower of Lord Voldemort, has escaped – and they say he is coming after Harry.\n\nIn his first Divination class, Professor Trelawney sees an omen of death in Harry’s tea leaves.\n\nAnd perhaps most frightening of all are the Dementors patrolling the school grounds with their soul-sucking kiss – in search of fresh victims.",
-      "genres": [
-        "science-fiction"
       ]
     },
     {
@@ -4512,19 +3986,6 @@
       "publishedYear": 1883,
       "coverId": 1017466,
       "description": "A landmark work of philosophy and of literature, Thus Spoke Zarathustra is the fullest expression of Nietzche's belief that \"the object of mankind should lie in its highest individuals.\" In his thirtieth year Zarathustra - the archetypal Ubermensch representative of supreme passion and creativity - abandons his home for the mountains, where he lives, literally and figuratively, on a level of experience far above the conventional standards of good and evil. The exuberant, poetic testimony of Nietzche's great messianic hero (and alter ego) is a vivid demonstration of the philosopher's genius. Walter Kaufmann's celebrated translation - hailed by Newsweek for its \"incandescent splendor of language\"--Has gained general recognition as the most authoritative version of Zarathustra existing in English.",
-      "genres": [
-        "philosophy"
-      ]
-    },
-    {
-      "openLibraryKey": "/works/OL98174W",
-      "title": "Jenseits von Gut und Böse",
-      "authors": [
-        "Friedrich Nietzsche"
-      ],
-      "publishedYear": 1885,
-      "coverId": 8245356,
-      "description": "Since the French Revolution the influence of woman in Europe has DECLINED in proportion as she has increased her rights and claims; and the \"emancipation of woman,\" insofar as it is desired and demanded by women themselves (and not only by masculine shallow-pates), thus proves to be a remarkable symptom of the increased weakening and deadening of the most womanly instincts.",
       "genres": [
         "philosophy"
       ]

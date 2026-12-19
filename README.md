@@ -1,6 +1,6 @@
 # Shelf — a book library
 
-Shelf is a shared book library built with React, Node and PostgreSQL. A fresh installation loads 324 books from [Open Library](https://openlibrary.org). It publishes 321 and leaves three suggestions in the review queue so you can try moderation immediately.
+Shelf is a shared book library built with React, Node and PostgreSQL. A fresh installation loads 283 books from [Open Library](https://openlibrary.org). Readers can browse 280 immediately. The other three appear in the review queue so you can try moderation.
 
 - **Live app:** <https://shelf-book-library.vercel.app> (the first visit after a quiet period can take up to a minute, see [Deployment](#deployment))
 - **API documentation:** [live](https://shelf-book-library.vercel.app/api/docs), or [local](http://localhost:8080/api/docs) when the Docker stack is running
@@ -217,11 +217,11 @@ A short tour; the reasoning and trade-offs are in [DECISIONS.md](DECISIONS.md).
 - **One origin.** The browser never calls the API's own address. Vite (development), nginx (Docker) and Vercel (production) each forward `/api`, so there is no CORS and the session cookie is first-party.
 - **Search in the database.** A generated `tsvector` column with a GIN index combines title, author names and description with different weights.
 - **My books is called `shelf` in the code.** The interface avoids that word because the app itself is called Shelf.
-- **Seed from a snapshot.** A script collected the books from Open Library once; the result is committed, so seeding is offline and repeatable. The seed only runs into an empty library.
+- **Seed from a snapshot.** The repository includes the [Open Library snapshot](api/prisma/data/books.json), so the book import works offline. It runs only when the library is empty. Updating the snapshot leaves existing books, edits and deletions alone.
 
 ## Deployment
 
-- **API and database on Render.** [`render.yaml`](render.yaml) defines a Docker web service built from `docker/api.Dockerfile` and a managed PostgreSQL database. On each start the container applies pending migrations and then seeds if the library is empty. The hosted library began with 283 books. Deployments preserve existing contributions and leave that earlier snapshot in place.
+- **API and database on Render.** [`render.yaml`](render.yaml) defines a Docker web service built from `docker/api.Dockerfile` and a managed PostgreSQL database. The container applies pending migrations on startup. The live site started with all 283 books public, before the review queue existed. Its public count changes as books are published or deleted.
 - **Web on Vercel.** Builds `web/` and rewrites `/api/*` to the Render service. Set `RENDER_API_ORIGIN` in Vercel to the HTTPS API origin and `WEB_ORIGIN` in Render to the exact Vercel origin. Omit trailing slashes and paths. See the [web deployment notes](web/README.md#deploy-the-frontend).
 
 Environment variables for the API are documented in [`.env.example`](.env.example) and validated in [`api/src/config.ts`](api/src/config.ts); the API refuses to start if a value is malformed or a required one without a default is missing.
