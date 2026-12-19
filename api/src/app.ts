@@ -1,5 +1,15 @@
 import type { HealthResponse } from '@book-library/shared';
 import express, { type Express } from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import { config } from './config.js';
+import { logger } from './lib/logger.js';
+import { authenticate } from './middleware/auth.js';
+import { errorHandler, routeNotFound } from './middleware/error-handler.js';
+import { noStore, verifyOrigin } from './middleware/security.js';
+import { authRouter } from './modules/auth/auth.routes.js';
+import { booksRouter } from './modules/books/books.routes.js';
+import { authorsRouter, genresRouter } from './modules/catalog/catalog.routes.js';
 
 /**
  * Builds the Express application without starting a listener, so tests can
@@ -8,10 +18,31 @@ import express, { type Express } from 'express';
 export function createApp(): Express {
   const app = express();
 
+  // Behind Vercel and Render the socket address is the proxy's. Trusting the
+  // configured number of hops makes `req.ip` the real client, which the rate
+  // limiter keys on. Trusting more hops than exist would let clients spoof it.
+  app.set('trust proxy', config.trustProxy);
+  app.disable('x-powered-by');
+
+  app.use(helmet());
+  if (!config.isTest) app.use(pinoHttp({ logger }));
+
+  // Health check first: it must stay cheap and never touch the database, as
+  // the hosting platform calls it constantly.
   app.get('/api/health', (_req, res) => {
     const body: HealthResponse = { status: 'ok' };
     res.json(body);
   });
+
+  app.use('/api', noStore, verifyOrigin, express.json({ limit: '100kb' }), authenticate);
+
+  app.use('/api/auth', authRouter);
+  app.use('/api/books', booksRouter);
+  app.use('/api/genres', genresRouter);
+  app.use('/api/authors', authorsRouter);
+
+  app.use(routeNotFound);
+  app.use(errorHandler);
 
   return app;
 }
