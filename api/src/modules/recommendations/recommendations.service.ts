@@ -6,7 +6,7 @@ import type {
 } from '@book-library/shared';
 import { prisma } from '../../db.js';
 import { Prisma } from '../../generated/prisma/client.js';
-import { assertBookVisible, loadBooks } from '../books/books.service.js';
+import { assertBookVisible, loadBooks } from '../books/books.loader.js';
 import { getPreferences } from '../preferences/preferences.service.js';
 
 const LIMIT = 6;

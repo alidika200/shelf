@@ -9,16 +9,9 @@ import { idParam, signedInUser } from '../../lib/request.js';
 import { parseWith } from '../../lib/validate.js';
 import { emptyToNull } from '../../lib/text.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
-import {
-  createBook,
-  deleteBook,
-  findSimilarBooks,
-  getBook,
-  listBooks,
-  reviewBook,
-  setFavourite,
-  updateBook,
-} from './books.service.js';
+import { getBook } from './books.loader.js';
+import { findSimilarBooks, listBooks } from './books.search.js';
+import { createBook, deleteBook, reviewBook, setFavourite, updateBook } from './books.service.js';
 
 export const booksRouter = Router();
 

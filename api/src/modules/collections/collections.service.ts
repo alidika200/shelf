@@ -10,8 +10,8 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { AppError, notFound, validationError } from '../../lib/errors.js';
 import { retryOnConflict } from '../../lib/retry-on-conflict.js';
 import { nameKey, normaliseName } from '../../lib/text.js';
+import { assertBookVisible } from '../books/books.loader.js';
 import { visibleBooksSql } from '../books/books.policy.js';
-import { assertBookVisible } from '../books/books.service.js';
 
 const summary = { id: true, name: true } satisfies Prisma.CollectionSelect;
 

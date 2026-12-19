@@ -1,8 +1,8 @@
 import type { ShelfCounts, ShelfResponse, ShelfStatus, User } from '@book-library/shared';
 import { prisma } from '../../db.js';
 import { retryOnConflict } from '../../lib/retry-on-conflict.js';
+import { assertBookVisible } from '../books/books.loader.js';
 import { visibleBooksSql } from '../books/books.policy.js';
-import { assertBookVisible } from '../books/books.service.js';
 
 /**
  * Sets which of `viewer`'s shelves a book is on; `null` takes it off all of
