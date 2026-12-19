@@ -3,6 +3,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { config } from './config.js';
+import { docsRouter } from './docs/docs.routes.js';
 import { logger } from './lib/logger.js';
 import { authenticate } from './middleware/auth.js';
 import { errorHandler, routeNotFound } from './middleware/error-handler.js';
@@ -36,6 +37,9 @@ export function createApp(): Express {
     const body: HealthResponse = { status: 'ok' };
     res.json(body);
   });
+
+  // API documentation: `/api/openapi.json` and `/api/docs`.
+  app.use('/api', docsRouter);
 
   app.use('/api', noStore, verifyOrigin, express.json({ limit: '100kb' }), authenticate);
 
