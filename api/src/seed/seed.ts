@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { config } from '../config.js';
-import { prisma } from '../db.js';
+import { prisma, type TransactionClient } from '../db.js';
 import { nameKey } from '../lib/text.js';
 
 /**
@@ -85,7 +85,7 @@ export async function seedDatabase(): Promise<SeedResult> {
     }
   }
 
-  await prisma.$transaction(async (tx) => {
+  const insertLibrary = async (tx: TransactionClient) => {
     // Upserts: the accounts and genres may already exist if every book was
     // deleted and the seed is running again.
     const admin = await tx.user.upsert({
@@ -165,7 +165,10 @@ export async function seedDatabase(): Promise<SeedResult> {
         [...new Set(book.genreIds)].map((genreId) => ({ bookId: book.id, genreId })),
       ),
     });
-  });
+  };
 
+  // The initial bulk load can exceed Prisma's five-second default on a small
+  // instance. Keep it atomic and leave the timeout for ordinary requests alone.
+  await prisma.$transaction(insertLibrary, { timeout: 30_000 });
   return { seeded: true, books: snapshot.books.length };
 }
