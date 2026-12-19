@@ -1,7 +1,6 @@
 import { userListQuerySchema, userRoleInputSchema } from '@book-library/shared';
 import { Router } from 'express';
-import { z } from 'zod';
-import { notFound } from '../../lib/errors.js';
+import { idParam } from '../../lib/request.js';
 import { parseWith } from '../../lib/validate.js';
 import { requireRole } from '../../middleware/auth.js';
 import { listUsers, setUserRole } from './users.service.js';
@@ -16,8 +15,7 @@ usersRouter.get('/', async (req, res) => {
 });
 
 usersRouter.put('/:id/role', async (req, res) => {
-  const id = z.uuid().safeParse(req.params.id);
-  if (!id.success) throw notFound('User');
+  const id = idParam(req, 'User');
   const { role } = parseWith(userRoleInputSchema, req.body);
-  res.json(await setUserRole(id.data, role));
+  res.json(await setUserRole(id, role));
 });
