@@ -36,14 +36,22 @@ services:
       # Reverse proxies between the browser and the API: Vercel, then Render.
       - key: TRUST_PROXY
         value: '2'
-      # Loads the starter library on first start; does nothing once books exist.
+      # Loads the starter library on first start; once books exist it only adds
+      # starter accounts that are still missing.
       - key: SEED_ON_START
         value: 'true'
-      # Passwords for the two starter accounts. Entered in the dashboard and
-      # never committed.
+      # Passwords for the starter accounts. Entered in the dashboard and never
+      # committed.
       - key: SEED_ADMIN_PASSWORD
         sync: false
       - key: SEED_DEMO_PASSWORD
+        sync: false
+      # The volunteer account reviews submitted books. Optional: while the
+      # password is unset the account is simply not created. The email defaults
+      # to volunteer@example.com.
+      - key: SEED_VOLUNTEER_EMAIL
+        sync: false
+      - key: SEED_VOLUNTEER_PASSWORD
         sync: false
       # The free instance has a fraction of a CPU; cost 10 keeps login under a
       # second there. The application default is 12.

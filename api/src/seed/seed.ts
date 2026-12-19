@@ -1,3 +1,4 @@
+import type { Role } from '@book-library/shared';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import bcrypt from 'bcryptjs';
@@ -7,11 +8,16 @@ import { prisma, type TransactionClient } from '../db.js';
 import { nameKey } from '../lib/text.js';
 
 /**
- * Loads the starter library: genres, two accounts and the Open Library
+ * Loads the starter library: the starter accounts, genres and the Open Library
  * snapshot committed at `prisma/data/books.json`.
  *
- * It is safe to run on every start. If the database already holds any book it
- * does nothing, so edits and deletions made by users survive redeploys.
+ * It is safe to run on every start, and does two separate things:
+ *  - Starter accounts are created if they are missing. This happens on every
+ *    run, so an account introduced in a later release (the volunteer) also
+ *    appears in a library that was seeded before it existed. An account that
+ *    already exists is never touched: its password and role stay as they are.
+ *  - Books are loaded only into a library that has none, so edits and
+ *    deletions made by users survive redeploys.
  */
 
 // Resolves to api/prisma/data from both src/seed (tsx) and dist/seed (node).
@@ -19,6 +25,12 @@ const SNAPSHOT_URL = new URL('../../prisma/data/books.json', import.meta.url);
 
 /** Roughly one seeded book in this many belongs to the demo user. */
 const DEMO_OWNERSHIP_INTERVAL = 24;
+
+/**
+ * This many of the demo user's books (their most recently added ones) start
+ * as PENDING, so the review queue has something in it on a fresh install.
+ */
+const DEMO_PENDING_BOOKS = 3;
 
 const snapshotSchema = z.object({
   genres: z.array(z.object({ name: z.string(), slug: z.string() })),
@@ -34,12 +46,33 @@ const snapshotSchema = z.object({
   ),
 });
 
+/**
+ * A variable that is set to an empty string counts as unset: that is how
+ * Docker Compose and some hosting dashboards pass "no value".
+ */
+const blankAsUnset = (value: unknown) => (value === '' ? undefined : value);
+
+const email = (fallback: string) => z.preprocess(blankAsUnset, z.email().default(fallback));
+
+/** No password means "do not create this account". One that is set must be usable. */
+const password = (name: string) =>
+  z.preprocess(blankAsUnset, z.string().min(8, `${name} must be at least 8 characters`).optional());
+
 const accountsSchema = z.object({
-  SEED_ADMIN_EMAIL: z.email().default('admin@example.com'),
-  SEED_ADMIN_PASSWORD: z.string().min(8, 'SEED_ADMIN_PASSWORD must be at least 8 characters'),
-  SEED_DEMO_EMAIL: z.email().default('demo@example.com'),
-  SEED_DEMO_PASSWORD: z.string().min(8, 'SEED_DEMO_PASSWORD must be at least 8 characters'),
+  SEED_ADMIN_EMAIL: email('admin@example.com'),
+  SEED_ADMIN_PASSWORD: password('SEED_ADMIN_PASSWORD'),
+  SEED_DEMO_EMAIL: email('demo@example.com'),
+  SEED_DEMO_PASSWORD: password('SEED_DEMO_PASSWORD'),
+  SEED_VOLUNTEER_EMAIL: email('volunteer@example.com'),
+  SEED_VOLUNTEER_PASSWORD: password('SEED_VOLUNTEER_PASSWORD'),
 });
+
+interface StarterAccount {
+  email: string;
+  name: string;
+  role: Role;
+  password: string | undefined;
+}
 
 export interface SeedResult {
   seeded: boolean;
@@ -54,12 +87,38 @@ function coverUrl(coverId: number): string {
   return `https://covers.openlibrary.org/b/id/${coverId}-L.jpg?default=false`;
 }
 
-export async function seedDatabase(): Promise<SeedResult> {
-  const existing = await prisma.book.count();
-  if (existing > 0) return { seeded: false, books: existing };
+/**
+ * Returns the id of the account with this email, creating it if it is missing
+ * and a password was configured for it; `null` if it is missing and none was.
+ *
+ * An existing account is returned as it is. Its password is not reset to the
+ * configured one and its role is not put back, because either may have been
+ * changed on purpose since the first seed.
+ */
+async function ensureAccount(account: StarterAccount): Promise<string | null> {
+  const existing = await prisma.user.findUnique({
+    where: { email: account.email },
+    select: { id: true },
+  });
+  if (existing) return existing.id;
+  if (!account.password) return null;
 
+  // Hashed only when the account is really being created: hashing is
+  // deliberately slow and this runs on every start.
+  const passwordHash = await bcrypt.hash(account.password, config.bcryptCost);
+  // An upsert, in case another instance starting at the same moment won.
+  const created = await prisma.user.upsert({
+    where: { email: account.email },
+    update: {},
+    create: { email: account.email, name: account.name, role: account.role, passwordHash },
+    select: { id: true },
+  });
+  return created.id;
+}
+
+export async function seedDatabase(): Promise<SeedResult> {
   // Passwords come from the environment and are never committed. Checked
-  // before any write, so a missing value cannot leave a half-seeded database.
+  // before any write, so a bad value cannot leave a half-seeded database.
   const accounts = accountsSchema.safeParse(process.env);
   if (!accounts.success) {
     const problems = accounts.error.issues.map((issue) => issue.message).join('; ');
@@ -67,12 +126,45 @@ export async function seedDatabase(): Promise<SeedResult> {
   }
   const env = accounts.data;
 
+  const existing = await prisma.book.count();
+  // The books belong to the admin and the demo user, so a first seed needs
+  // both. The volunteer owns nothing and stays optional: deployments set up
+  // before that account existed have no password for it and must still start.
+  if (existing === 0 && !(env.SEED_ADMIN_PASSWORD && env.SEED_DEMO_PASSWORD)) {
+    throw new Error('Cannot seed: SEED_ADMIN_PASSWORD and SEED_DEMO_PASSWORD are required');
+  }
+
+  const adminId = await ensureAccount({
+    email: env.SEED_ADMIN_EMAIL,
+    name: 'Library Admin',
+    role: 'ADMIN',
+    password: env.SEED_ADMIN_PASSWORD,
+  });
+  const demoId = await ensureAccount({
+    email: env.SEED_DEMO_EMAIL,
+    name: 'Demo Reader',
+    role: 'USER',
+    password: env.SEED_DEMO_PASSWORD,
+  });
+  await ensureAccount({
+    email: env.SEED_VOLUNTEER_EMAIL,
+    name: 'Library Volunteer',
+    role: 'VOLUNTEER',
+    password: env.SEED_VOLUNTEER_PASSWORD,
+  });
+
+  if (existing > 0) return { seeded: false, books: existing };
+  if (!adminId || !demoId) throw new Error('Cannot seed: the starter accounts are missing');
+
   const snapshot = snapshotSchema.parse(JSON.parse(await readFile(SNAPSHOT_URL, 'utf8')));
 
-  const [adminHash, demoHash] = await Promise.all([
-    bcrypt.hash(env.SEED_ADMIN_PASSWORD, config.bcryptCost),
-    bcrypt.hash(env.SEED_DEMO_PASSWORD, config.bcryptCost),
-  ]);
+  const isDemoBook = (index: number) => index % DEMO_OWNERSHIP_INTERVAL === 0;
+  const pendingIndexes = new Set(
+    snapshot.books
+      .map((_book, index) => index)
+      .filter(isDemoBook)
+      .slice(-DEMO_PENDING_BOOKS),
+  );
 
   // Ids are generated here so every table can be filled with one bulk insert
   // each, instead of several hundred round trips to a remote database.
@@ -86,29 +178,8 @@ export async function seedDatabase(): Promise<SeedResult> {
   }
 
   const insertLibrary = async (tx: TransactionClient) => {
-    // Upserts: the accounts and genres may already exist if every book was
-    // deleted and the seed is running again.
-    const admin = await tx.user.upsert({
-      where: { email: env.SEED_ADMIN_EMAIL },
-      update: {},
-      create: {
-        email: env.SEED_ADMIN_EMAIL,
-        name: 'Library Admin',
-        role: 'ADMIN',
-        passwordHash: adminHash,
-      },
-    });
-    const demo = await tx.user.upsert({
-      where: { email: env.SEED_DEMO_EMAIL },
-      update: {},
-      create: {
-        email: env.SEED_DEMO_EMAIL,
-        name: 'Demo Reader',
-        role: 'USER',
-        passwordHash: demoHash,
-      },
-    });
-
+    // skipDuplicates: the genres and authors may already exist if every book
+    // was deleted and the seed is running again.
     await tx.genre.createMany({
       data: snapshot.genres.map((genre) => ({ id: genreIds.get(genre.slug)!, ...genre })),
       skipDuplicates: true,
@@ -125,6 +196,12 @@ export async function seedDatabase(): Promise<SeedResult> {
     const newest = Date.now();
     const books = snapshot.books.map((book, index) => {
       const bookAuthors = book.authors.map((name) => authorByKey.get(nameKey(name))!);
+      const createdAt = new Date(newest - (snapshot.books.length - index) * 60_000);
+      // The snapshot is the library's own catalogue, so it is approved as it
+      // is loaded, by the admin. The few pending ones await a real decision.
+      const review = pendingIndexes.has(index)
+        ? { status: 'PENDING' as const, reviewedById: null, reviewedAt: null }
+        : { status: 'APPROVED' as const, reviewedById: adminId, reviewedAt: createdAt };
       return {
         id: randomUUID(),
         title: book.title,
@@ -132,8 +209,9 @@ export async function seedDatabase(): Promise<SeedResult> {
         coverUrl: coverUrl(book.coverId),
         publishedYear: book.publishedYear,
         authorNames: bookAuthors.map((author) => author.name).join(', '),
-        createdById: index % DEMO_OWNERSHIP_INTERVAL === 0 ? demo.id : admin.id,
-        createdAt: new Date(newest - (snapshot.books.length - index) * 60_000),
+        createdById: isDemoBook(index) ? demoId : adminId,
+        createdAt,
+        review,
         authorIds: bookAuthors.map((author) => author.id),
         genreIds: book.genres.flatMap((slug) => genreBySlug.get(slug) ?? []),
       };
@@ -149,6 +227,7 @@ export async function seedDatabase(): Promise<SeedResult> {
         authorNames: book.authorNames,
         createdById: book.createdById,
         createdAt: book.createdAt,
+        ...book.review,
       })),
     });
     await tx.bookAuthor.createMany({

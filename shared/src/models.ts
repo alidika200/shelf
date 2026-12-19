@@ -3,8 +3,19 @@
  * them and the web app only reads them, so neither side needs to parse them.
  */
 
-export const ROLES = ['USER', 'ADMIN'] as const;
+/**
+ * USER adds books that wait for approval; VOLUNTEER reviews them and may edit
+ * any book; ADMIN can also delete any book.
+ */
+export const ROLES = ['USER', 'VOLUNTEER', 'ADMIN'] as const;
 export type Role = (typeof ROLES)[number];
+
+/**
+ * Where a book is in the approval workflow. Only APPROVED books are public;
+ * the others are seen by their submitter and by volunteers and admins.
+ */
+export const BOOK_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
+export type BookStatus = (typeof BOOK_STATUSES)[number];
 
 export interface User {
   id: string;
@@ -31,6 +42,8 @@ export interface GenreWithCount extends Genre {
 export interface BookPermissions {
   canEdit: boolean;
   canDelete: boolean;
+  /** Whether the viewer may approve or reject the book (volunteers and admins). */
+  canReview: boolean;
 }
 
 export interface ReviewReply {
@@ -73,6 +86,12 @@ export interface Book {
   createdAt: string;
   /** ISO 8601, UTC. */
   updatedAt: string;
+  status: BookStatus;
+  /**
+   * Why a REJECTED book was turned down, if the reviewer said. Sent only to
+   * the submitter and to volunteers and admins; `null` for everyone else.
+   */
+  rejectionReason: string | null;
   /** Computed for the viewer making the request. */
   permissions: BookPermissions;
   /** Whether the signed-in viewer has favourited this book. Always false for guests. */

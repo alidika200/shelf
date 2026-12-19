@@ -2,6 +2,7 @@ import type {
   Book,
   BookListQuery,
   BookSort,
+  BookStatus,
   FavouriteResponse,
   Page,
   User,
@@ -20,6 +21,17 @@ import {
   toReview,
   type RatingStats,
 } from '../reviews/reviews.service.js';
+import {
+  bookPermissions,
+  canSeeBook,
+  canSeeRejectionReason,
+  deleteRefusal,
+  editRefusal,
+  editResubmits,
+  initialStatus,
+  isModerator,
+  visibleBooksSql,
+} from './books.policy.js';
 
 type ParsedBookInput = z.output<typeof bookInputSchema>;
 
@@ -44,15 +56,8 @@ function bookInclude(viewer: User | undefined) {
 
 type BookRecord = Prisma.BookGetPayload<{ include: ReturnType<typeof bookInclude> }>;
 
-/**
- * The one place the edit/delete rule is written: admins manage every book,
- * users manage the books they created. The result is also sent to the client
- * as `permissions`, so the UI never re-implements the rule.
- */
-export function canManageBook(viewer: User | undefined, createdById: string): boolean {
-  if (!viewer) return false;
-  return viewer.role === 'ADMIN' || viewer.id === createdById;
-}
+// The rules for who may see, edit, delete and review a book are in
+// `books.policy.ts`. Nothing in this file compares roles or statuses itself.
 
 function toBook(
   record: BookRecord,
@@ -60,7 +65,6 @@ function toBook(
   stats: RatingStats = NO_RATINGS,
 ): Book {
   const myReview = record.reviews[0];
-  const canManage = canManageBook(viewer, record.createdById);
   return {
     id: record.id,
     title: record.title,
@@ -74,7 +78,9 @@ function toBook(
     createdBy: record.createdBy,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
-    permissions: { canEdit: canManage, canDelete: canManage },
+    status: record.status,
+    rejectionReason: canSeeRejectionReason(viewer, record) ? record.rejectionReason : null,
+    permissions: bookPermissions(viewer, record),
     isFavourite: record.favourites.length > 0,
     averageRating: stats.averageRating,
     reviewCount: stats.reviewCount,
@@ -122,12 +128,34 @@ function orderBySql(sort: BookSort, tsQuery: Prisma.Sql | null): Prisma.Sql {
   }
 }
 
+/**
+ * Which approval states a list request covers, as SQL conditions on `b`.
+ *
+ * Visibility always applies. On top of it the default list is the public
+ * catalogue, approved books only, and looks the same to every viewer, so a
+ * moderator browsing the library does not see unreviewed submissions mixed in.
+ * Other states are reached on purpose: `mine` lists the viewer's own books in
+ * every state, and `status` alone is the review queue.
+ */
+function statusScopeSql(query: BookListQuery, viewer: User | undefined): Prisma.Sql[] {
+  const scope = [visibleBooksSql(viewer)];
+  const status: BookStatus | undefined = query.status ?? (query.mine ? undefined : 'APPROVED');
+  if (status) scope.push(Prisma.sql`b.status = ${status}::"BookStatus"`);
+  return scope;
+}
+
 export async function listBooks(
   query: BookListQuery,
   viewer: User | undefined,
 ): Promise<Page<Book>> {
   // Both filters are about "me", so they mean nothing for a guest.
   if ((query.mine || query.favourites) && !viewer) throw unauthenticated();
+  // Choosing a status across everyone's books is the review queue. Within
+  // `mine` anyone may use it: those are the viewer's own books.
+  if (query.status && !query.mine) {
+    if (!viewer) throw unauthenticated();
+    if (!isModerator(viewer)) throw forbidden('Only volunteers and admins can filter by status.');
+  }
 
   const offset = decodeCursor(query.cursor);
   const prefixQuery = query.q ? toPrefixTsQuery(query.q) : null;
@@ -136,7 +164,7 @@ export async function listBooks(
   // The search column is a PostgreSQL tsvector, which the Prisma query builder
   // cannot filter on, so the list of matching ids is selected with SQL. Every
   // value is passed as a bound parameter; nothing is concatenated into the text.
-  const conditions: Prisma.Sql[] = [];
+  const conditions: Prisma.Sql[] = statusScopeSql(query, viewer);
   if (tsQuery) conditions.push(Prisma.sql`b.search_vector @@ ${tsQuery}`);
   if (query.genres?.length) {
     conditions.push(Prisma.sql`EXISTS (
@@ -164,9 +192,7 @@ export async function listBooks(
       WHERE f.book_id = b.id AND f.user_id = ${viewer.id}::uuid)`);
   }
 
-  const where = conditions.length
-    ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
-    : Prisma.empty;
+  const where = Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;
   const sort: BookSort = query.sort ?? (tsQuery ? 'relevance' : 'newest');
 
   // One extra row tells us whether another page exists without a second query.
@@ -201,8 +227,22 @@ export async function listBooks(
 
 export async function getBook(id: string, viewer: User | undefined): Promise<Book> {
   const record = await prisma.book.findUnique({ where: { id }, include: bookInclude(viewer) });
-  if (!record) throw notFound('Book');
+  // A book the viewer may not see is reported exactly like a missing one.
+  if (!record || !canSeeBook(viewer, record)) throw notFound('Book');
   return toBook(record, viewer, (await getRatingStats([record.id])).get(record.id));
+}
+
+/**
+ * Throws 404 unless the book exists and `viewer` may see it. For endpoints
+ * that act on something attached to a book (favourites, and anything added
+ * later) without loading the book itself.
+ */
+export async function assertBookVisible(bookId: string, viewer: User | undefined): Promise<void> {
+  const book = await prisma.book.findUnique({
+    where: { id: bookId },
+    select: { createdById: true, status: true },
+  });
+  if (!book || !canSeeBook(viewer, book)) throw notFound('Book');
 }
 
 // ---------------------------------------------------------------------------
@@ -282,6 +322,7 @@ export async function createBook(input: ParsedBookInput, viewer: User): Promise<
       data: {
         ...fields,
         createdById: viewer.id,
+        ...reviewFields(initialStatus(viewer), viewer),
         authors: { create: authorLinks },
         genres: { create: genreLinks },
       },
@@ -291,23 +332,53 @@ export async function createBook(input: ParsedBookInput, viewer: User): Promise<
   return toBook(record, viewer, (await getRatingStats([record.id])).get(record.id));
 }
 
-/** Loads the book's owner and enforces the edit/delete rule, inside the caller's transaction. */
-async function assertCanManage(tx: TransactionClient, id: string, viewer: User): Promise<void> {
-  const existing = await tx.book.findUnique({ where: { id }, select: { createdById: true } });
-  if (!existing) throw notFound('Book');
-  if (!canManageBook(viewer, existing.createdById)) {
-    throw forbidden('You can only change books you added.');
+/**
+ * The review columns for a book entering `status`. PENDING means "nobody has
+ * decided yet", so it clears the previous decision; the other two record who
+ * decided and when. The reason is kept only while the book is rejected.
+ */
+function reviewFields(status: BookStatus, reviewer: User, rejectionReason: string | null = null) {
+  if (status === 'PENDING') {
+    return { status, reviewedById: null, reviewedAt: null, rejectionReason: null };
   }
+  return {
+    status,
+    reviewedById: reviewer.id,
+    reviewedAt: new Date(),
+    rejectionReason: status === 'REJECTED' ? rejectionReason : null,
+  };
+}
+
+/**
+ * Loads what the rules need to know about a book before a change, inside the
+ * caller's transaction, and answers 404 if the viewer may not see it.
+ *
+ * The row is locked until the transaction ends. Without the lock a submitter's
+ * edit could read "pending", wait while a moderator approves the book, and
+ * then overwrite the text that was just approved.
+ */
+async function loadForChange(tx: TransactionClient, id: string, viewer: User) {
+  await tx.$queryRaw`SELECT 1 FROM books WHERE id = ${id}::uuid FOR UPDATE`;
+  const existing = await tx.book.findUnique({
+    where: { id },
+    select: { createdById: true, status: true },
+  });
+  if (!existing || !canSeeBook(viewer, existing)) throw notFound('Book');
+  return existing;
 }
 
 export async function updateBook(id: string, input: ParsedBookInput, viewer: User): Promise<Book> {
   const record = await prisma.$transaction(async (tx) => {
-    await assertCanManage(tx, id, viewer);
+    const existing = await loadForChange(tx, id, viewer);
+    const refusal = editRefusal(viewer, existing);
+    if (refusal) throw forbidden(refusal);
+
     const { fields, authorLinks, genreLinks } = await prepareBookData(tx, input);
     return tx.book.update({
       where: { id },
       data: {
         ...fields,
+        ...(editResubmits(viewer, existing) ? reviewFields('PENDING', viewer) : {}),
         // PUT replaces the whole book, so both link sets are rebuilt.
         authors: { deleteMany: {}, create: authorLinks },
         genres: { deleteMany: {}, create: genreLinks },
@@ -320,11 +391,44 @@ export async function updateBook(id: string, input: ParsedBookInput, viewer: Use
 
 export async function deleteBook(id: string, viewer: User): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    await assertCanManage(tx, id, viewer);
+    const existing = await loadForChange(tx, id, viewer);
+    const refusal = deleteRefusal(viewer, existing);
+    if (refusal) throw forbidden(refusal);
     // Link rows go with the book (ON DELETE CASCADE). Authors are kept even if
-    // this was their last book; they stay available as suggestions.
+    // this was their last book, so adding it again reuses the same author.
     await tx.book.delete({ where: { id } });
   });
+}
+
+// ---------------------------------------------------------------------------
+// Review
+// ---------------------------------------------------------------------------
+
+/**
+ * Records a moderator's decision. The caller states the outcome it wants, so
+ * repeating a request leaves the book in the same state. A decision can be
+ * changed later: an approved book can be rejected and the reverse.
+ *
+ * The route has already checked that `reviewer` is a volunteer or an admin.
+ */
+export async function reviewBook(
+  id: string,
+  reviewer: User,
+  decision: { status: 'APPROVED' } | { status: 'REJECTED'; reason: string | null },
+): Promise<Book> {
+  const record = await prisma.$transaction(async (tx) => {
+    await loadForChange(tx, id, reviewer);
+    return tx.book.update({
+      where: { id },
+      data: reviewFields(
+        decision.status,
+        reviewer,
+        decision.status === 'REJECTED' ? decision.reason : null,
+      ),
+      include: bookInclude(reviewer),
+    });
+  });
+  return toBook(record, reviewer, (await getRatingStats([record.id])).get(record.id));
 }
 
 // ---------------------------------------------------------------------------
@@ -341,8 +445,7 @@ export async function setFavourite(
   viewer: User,
   isFavourite: boolean,
 ): Promise<FavouriteResponse> {
-  const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true } });
-  if (!book) throw notFound('Book');
+  await assertBookVisible(bookId, viewer);
 
   const key = { userId_bookId: { userId: viewer.id, bookId } };
   if (isFavourite) {

@@ -1,14 +1,16 @@
-import { bookInputSchema, bookListQuerySchema } from '@book-library/shared';
+import { bookInputSchema, bookListQuerySchema, rejectBookSchema } from '@book-library/shared';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { notFound, unauthenticated } from '../../lib/errors.js';
 import { parseWith } from '../../lib/validate.js';
-import { requireAuth } from '../../middleware/auth.js';
+import { emptyToNull } from '../../lib/text.js';
+import { requireAuth, requireRole } from '../../middleware/auth.js';
 import {
   createBook,
   deleteBook,
   getBook,
   listBooks,
+  reviewBook,
   setFavourite,
   updateBook,
 } from './books.service.js';
@@ -53,6 +55,22 @@ booksRouter.put('/:id', requireAuth, async (req, res) => {
 booksRouter.delete('/:id', requireAuth, async (req, res) => {
   await deleteBook(bookId(req), viewer(req));
   res.status(204).end();
+});
+
+// Review actions. Each names the outcome rather than toggling, so a repeated
+// request is harmless. The role check runs before the book is looked up, so a
+// user who may not review learns nothing about which ids exist.
+const requireModerator = requireRole('VOLUNTEER', 'ADMIN');
+
+booksRouter.post('/:id/approve', requireModerator, async (req, res) => {
+  res.json(await reviewBook(bookId(req), viewer(req), { status: 'APPROVED' }));
+});
+
+booksRouter.post('/:id/reject', requireModerator, async (req, res) => {
+  const id = bookId(req);
+  // A reject button with no form sends no body at all; treat that as "no reason".
+  const { reason } = parseWith(rejectBookSchema, req.body ?? {});
+  res.json(await reviewBook(id, viewer(req), { status: 'REJECTED', reason: emptyToNull(reason) }));
 });
 
 // PUT and DELETE rather than a single "toggle" POST: each names the state the

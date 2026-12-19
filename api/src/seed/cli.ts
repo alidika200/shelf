@@ -1,4 +1,4 @@
-/** `npm run db:seed -w api` — loads the starter library if the database is empty. */
+/** `npm run db:seed -w api` — adds missing starter accounts, and the starter library if there are no books. */
 import { prisma } from '../db.js';
 import { seedDatabase } from './seed.js';
 

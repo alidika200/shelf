@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BOOK_STATUSES, type BookStatus } from './models.js';
 
 /**
  * Request validation. The API parses every request with these schemas and the
@@ -25,6 +26,7 @@ export const LIMITS = {
   replyBody: { max: 1000 },
   pageSize: { min: 1, max: 60, default: 24 },
   authorSuggestions: { min: 1, max: 50, default: 10 },
+  rejectionReason: { max: 500 },
 } as const;
 
 export const BOOK_SORTS = ['relevance', 'newest', 'title', 'year', 'rating'] as const;
@@ -117,6 +119,18 @@ export const bookInputSchema = z.strictObject({
     .max(LIMITS.genresPerBook.max, `Choose at most ${LIMITS.genresPerBook.max} genres`),
 });
 
+/** Body of `POST /api/books/:id/reject`. An empty reason is stored as none. */
+export const rejectBookSchema = z.strictObject({
+  reason: z
+    .string()
+    .trim()
+    .max(
+      LIMITS.rejectionReason.max,
+      `Reason must be at most ${LIMITS.rejectionReason.max} characters`,
+    )
+    .optional(),
+});
+
 const year = z.coerce
   .number('Year must be a number')
   .int('Year must be a whole number')
@@ -147,6 +161,16 @@ export const bookListQuerySchema = z.strictObject({
   favourites: z
     .enum(['true', 'false'])
     .transform((value) => value === 'true')
+    .optional(),
+  /**
+   * Only books in this state, written in either case (`pending` or `PENDING`).
+   * Without `mine` it is the review queue, which the API allows only to
+   * volunteers and admins.
+   */
+  status: z
+    .string()
+    .transform((value) => value.toUpperCase())
+    .pipe(z.enum(BOOK_STATUSES, 'Unknown status'))
     .optional(),
   sort: z.enum(BOOK_SORTS).optional(),
   limit: z.coerce
@@ -203,6 +227,7 @@ export type LoginInput = z.input<typeof loginSchema>;
 export type BookInput = z.input<typeof bookInputSchema>;
 export type ReviewInput = z.input<typeof reviewInputSchema>;
 export type ReplyInput = z.input<typeof replyInputSchema>;
+export type RejectBookInput = z.input<typeof rejectBookSchema>;
 
 /** What the server works with after parsing. */
 export type BookListQuery = z.output<typeof bookListQuerySchema>;
@@ -217,6 +242,7 @@ export interface BookListParams {
   yearTo?: number;
   mine?: boolean;
   favourites?: boolean;
+  status?: BookStatus;
   sort?: BookSort;
   limit?: number;
   cursor?: string;

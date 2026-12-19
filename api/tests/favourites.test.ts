@@ -2,14 +2,21 @@ import type { Book, Page } from '@book-library/shared';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/db.js';
-import { app, bookInput, createGenres, resetDatabase, signedInAgent } from './helpers.js';
+import {
+  app,
+  approveAllBooks,
+  bookInput,
+  createGenres,
+  resetDatabase,
+  signedInAgent,
+} from './helpers.js';
 
 beforeEach(resetDatabase);
 afterAll(() => prisma.$disconnect());
 
 const titles = (page: Page<Book>) => page.items.map((book) => book.title);
 
-/** Two books added by one user, and a second user who owns neither. */
+/** Two approved books added by one user, and a second user who owns neither. */
 async function library() {
   const [fantasy] = await createGenres('Fantasy');
   const owner = await signedInAgent('owner@example.com');
@@ -22,6 +29,7 @@ async function library() {
 
   const earthsea = (await add('A Wizard of Earthsea')).body as Book;
   const dune = (await add('Dune')).body as Book;
+  await approveAllBooks();
   return { owner, reader, earthsea, dune };
 }
 
@@ -106,10 +114,12 @@ describe('favourites', () => {
   });
 
   it('removes favourites when the book is deleted', async () => {
-    const { owner, reader, earthsea } = await library();
+    const { reader, earthsea } = await library();
+    // An admin, because a submitter can no longer delete an approved book.
+    const admin = await signedInAgent('admin@example.com', 'ADMIN');
     await reader.agent.put(`/api/books/${earthsea.id}/favourite`).expect(200);
 
-    await owner.agent.delete(`/api/books/${earthsea.id}`).expect(204);
+    await admin.agent.delete(`/api/books/${earthsea.id}`).expect(204);
 
     expect(await prisma.favourite.count()).toBe(0);
     const list = await reader.agent.get('/api/books').query({ favourites: 'true' });

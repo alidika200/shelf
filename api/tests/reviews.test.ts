@@ -2,7 +2,14 @@ import type { Book, Page, Review } from '@book-library/shared';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/db.js';
-import { app, bookInput, createGenres, resetDatabase, signedInAgent } from './helpers.js';
+import {
+  app,
+  approveAllBooks,
+  bookInput,
+  createGenres,
+  resetDatabase,
+  signedInAgent,
+} from './helpers.js';
 
 beforeEach(resetDatabase);
 afterAll(() => prisma.$disconnect());
@@ -22,15 +29,13 @@ async function library() {
         .expect(201)
     ).body as Book;
 
-  return {
-    owner,
-    ann,
-    ben,
-    admin,
-    earthsea: await add('A Wizard of Earthsea'),
-    dune: await add('Dune'),
-    cosmos: await add('Cosmos'),
-  };
+  const earthsea = await add('A Wizard of Earthsea');
+  const dune = await add('Dune');
+  const cosmos = await add('Cosmos');
+  // Submitted by a user, so pending until approved; these tests are about
+  // reviews of books that are already in the public catalogue.
+  await approveAllBooks();
+  return { owner, ann, ben, admin, earthsea, dune, cosmos };
 }
 
 const reviewsUrl = (book: Book) => `/api/books/${book.id}/reviews`;
@@ -221,10 +226,11 @@ describe('deleting a review', () => {
   });
 
   it('removes a book’s reviews when the book is deleted', async () => {
-    const { owner, ann, earthsea } = await library();
+    const { admin, ann, earthsea } = await library();
     await ann.agent.put(`${reviewsUrl(earthsea)}/mine`).send({ rating: 5 });
 
-    await owner.agent.delete(`/api/books/${earthsea.id}`).expect(204);
+    // An approved book can only be deleted by an admin.
+    await admin.agent.delete(`/api/books/${earthsea.id}`).expect(204);
 
     expect(await prisma.review.count()).toBe(0);
   });
@@ -329,5 +335,68 @@ describe('replying to a review', () => {
     await ann.agent.delete(`${reviewsUrl(earthsea)}/${review.id}`).expect(204);
 
     expect(await prisma.reviewReply.count()).toBe(0);
+  });
+});
+
+describe('reviews on books that are not approved', () => {
+  /** A book its submitter can see but the public cannot. */
+  async function pendingBook() {
+    const [fantasy] = await createGenres('Fantasy');
+    const owner = await signedInAgent('owner@example.com');
+    const reader = await signedInAgent('reader@example.com');
+    const volunteer = await signedInAgent('volunteer@example.com', 'VOLUNTEER');
+    const book = (
+      await owner.agent
+        .post('/api/books')
+        .send(bookInput({ genreIds: [fantasy!.id] }))
+        .expect(201)
+    ).body as Book;
+    return { owner, reader, volunteer, book };
+  }
+
+  it('hides a pending book’s reviews from people who cannot see the book', async () => {
+    const { reader, book } = await pendingBook();
+
+    await request(app).get(reviewsUrl(book)).expect(404);
+    await reader.agent.get(reviewsUrl(book)).expect(404);
+    const write = await reader.agent.put(`${reviewsUrl(book)}/mine`).send({ rating: 5 });
+    expect(write.status).toBe(404);
+  });
+
+  it('does not let even the submitter or a volunteer rate a book before it is approved', async () => {
+    const { owner, volunteer, book } = await pendingBook();
+
+    // They can see the book, so the refusal is an explained 403, not a 404.
+    await owner.agent.get(reviewsUrl(book)).expect(200);
+    const byOwner = await owner.agent.put(`${reviewsUrl(book)}/mine`).send({ rating: 5 });
+    expect(byOwner.status).toBe(403);
+    expect(byOwner.body.error.code).toBe('FORBIDDEN');
+    await volunteer.agent
+      .put(`${reviewsUrl(book)}/mine`)
+      .send({ rating: 5 })
+      .expect(403);
+    expect(await prisma.review.count()).toBe(0);
+
+    await volunteer.agent.post(`/api/books/${book.id}/approve`).expect(200);
+    await owner.agent
+      .put(`${reviewsUrl(book)}/mine`)
+      .send({ rating: 5 })
+      .expect(200);
+  });
+
+  it('keeps reviews but stops showing them publicly when an approved book is rejected', async () => {
+    const { reader, volunteer, book } = await pendingBook();
+    await volunteer.agent.post(`/api/books/${book.id}/approve`).expect(200);
+    await reader.agent
+      .put(`${reviewsUrl(book)}/mine`)
+      .send({ rating: 4 })
+      .expect(200);
+
+    await volunteer.agent.post(`/api/books/${book.id}/reject`).send({ reason: 'Duplicate' });
+
+    await reader.agent.get(reviewsUrl(book)).expect(404);
+    expect(await prisma.review.count()).toBe(1);
+    const queue = await volunteer.agent.get(`/api/books/${book.id}`);
+    expect(queue.body).toMatchObject({ status: 'REJECTED', averageRating: 4, reviewCount: 1 });
   });
 });

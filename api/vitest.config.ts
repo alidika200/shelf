@@ -23,6 +23,7 @@ export default defineConfig({
       AUTH_RATE_LIMIT_MAX: '1000',
       SEED_ADMIN_PASSWORD: 'test-admin-password',
       SEED_DEMO_PASSWORD: 'test-demo-password',
+      SEED_VOLUNTEER_PASSWORD: 'test-volunteer-password',
     },
   },
 });

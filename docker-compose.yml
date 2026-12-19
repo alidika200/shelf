@@ -45,6 +45,8 @@ services:
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-admin-password-123}
       SEED_DEMO_EMAIL: ${SEED_DEMO_EMAIL:-demo@example.com}
       SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-demo-password-123}
+      SEED_VOLUNTEER_EMAIL: ${SEED_VOLUNTEER_EMAIL:-volunteer@example.com}
+      SEED_VOLUNTEER_PASSWORD: ${SEED_VOLUNTEER_PASSWORD:-volunteer-password-123}
     ports:
       - '${API_PORT:-3000}:3000'
 

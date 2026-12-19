@@ -10,6 +10,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { decodeCursor, encodeCursor } from '../../lib/cursor.js';
 import { forbidden, notFound } from '../../lib/errors.js';
 import { emptyToNull } from '../../lib/text.js';
+import { canSeeBook } from '../books/books.policy.js';
 
 const replyInclude = {
   user: { select: { id: true, name: true } },
@@ -97,9 +98,28 @@ export async function getRatingStats(bookIds: string[]): Promise<Map<string, Rat
   );
 }
 
-async function assertBookExists(bookId: string): Promise<void> {
-  const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true } });
-  if (!book) throw notFound('Book');
+/**
+ * Reviews hang off a book, so they follow its visibility. A book the viewer may
+ * not see (someone else's pending or rejected submission) is a 404 here, exactly
+ * as it is on the book endpoint, so reviews cannot be used to probe for it.
+ *
+ * Writing a review or a reply is further limited to approved books: a
+ * submission that is not public yet should not collect public ratings, even
+ * from its own submitter or a moderator who can see it.
+ */
+async function assertBookAccess(
+  bookId: string,
+  viewer: User | undefined,
+  mode: 'read' | 'write',
+): Promise<void> {
+  const book = await prisma.book.findUnique({
+    where: { id: bookId },
+    select: { createdById: true, status: true },
+  });
+  if (!book || !canSeeBook(viewer, book)) throw notFound('Book');
+  if (mode === 'write' && book.status !== 'APPROVED') {
+    throw forbidden('Only approved books can be reviewed.');
+  }
 }
 
 export async function listReviews(
@@ -107,7 +127,7 @@ export async function listReviews(
   query: z.output<typeof reviewListQuerySchema>,
   viewer: User | undefined,
 ): Promise<Page<Review>> {
-  await assertBookExists(bookId);
+  await assertBookAccess(bookId, viewer, 'read');
   const offset = decodeCursor(query.cursor);
 
   const [records, total] = await Promise.all([
@@ -139,7 +159,7 @@ export async function saveMyReview(
   input: z.output<typeof reviewInputSchema>,
   viewer: User,
 ): Promise<Review> {
-  await assertBookExists(bookId);
+  await assertBookAccess(bookId, viewer, 'write');
 
   const fields = { rating: input.rating, body: emptyToNull(input.body) };
   const record = await prisma.review.upsert({
@@ -152,6 +172,7 @@ export async function saveMyReview(
 }
 
 export async function deleteReview(bookId: string, reviewId: string, viewer: User): Promise<void> {
+  await assertBookAccess(bookId, viewer, 'read');
   // Matching on the book as well means a review id cannot be deleted through
   // another book's URL.
   const review = await prisma.review.findFirst({
@@ -185,6 +206,7 @@ export async function addReply(
   input: z.output<typeof replyInputSchema>,
   viewer: User,
 ): Promise<ReviewReply> {
+  await assertBookAccess(bookId, viewer, 'write');
   await assertReviewOnBook(bookId, reviewId);
   const record = await prisma.reviewReply.create({
     data: { reviewId, userId: viewer.id, body: input.body },
@@ -199,6 +221,7 @@ export async function deleteReply(
   replyId: string,
   viewer: User,
 ): Promise<void> {
+  await assertBookAccess(bookId, viewer, 'read');
   // The whole path must line up, so a reply cannot be deleted through another
   // review's or another book's URL.
   const reply = await prisma.reviewReply.findFirst({

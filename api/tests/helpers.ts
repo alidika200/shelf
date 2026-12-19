@@ -28,6 +28,17 @@ export async function signedInAgent(email: string, role: Role = 'USER') {
   return { agent, user };
 }
 
+/**
+ * Marks every book as approved, directly in the database. A book added by an
+ * ordinary user starts as pending and is hidden from everyone else, so tests
+ * about something other than the approval workflow call this once their
+ * fixtures exist. The workflow itself is tested through the API in
+ * `moderation.test.ts`.
+ */
+export async function approveAllBooks(): Promise<void> {
+  await prisma.book.updateMany({ data: { status: 'APPROVED' } });
+}
+
 export async function createGenres(...names: string[]) {
   return Promise.all(
     names.map((name) =>

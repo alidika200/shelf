@@ -2,7 +2,14 @@ import type { Book, Page } from '@book-library/shared';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/db.js';
-import { app, bookInput, createGenres, resetDatabase, signedInAgent } from './helpers.js';
+import {
+  app,
+  approveAllBooks,
+  bookInput,
+  createGenres,
+  resetDatabase,
+  signedInAgent,
+} from './helpers.js';
 
 beforeEach(resetDatabase);
 afterAll(() => prisma.$disconnect());
@@ -14,10 +21,15 @@ describe('roles and ownership', () => {
     const [fantasy] = await createGenres('Fantasy');
     const { agent } = await signedInAgent('owner@example.com');
     const created = await agent.post('/api/books').send(bookInput({ genreIds: [fantasy!.id] }));
+    await approveAllBooks();
 
     const guest = request(app);
     const list = await guest.get('/api/books').expect(200);
-    expect(list.body.items[0].permissions).toEqual({ canEdit: false, canDelete: false });
+    expect(list.body.items[0].permissions).toEqual({
+      canEdit: false,
+      canDelete: false,
+      canReview: false,
+    });
     await guest.get(`/api/books/${created.body.id}`).expect(200);
 
     const write = await guest.post('/api/books').send(bookInput({ genreIds: [fantasy!.id] }));
@@ -35,26 +47,38 @@ describe('roles and ownership', () => {
     const created = await owner.agent.post('/api/books').send(input).expect(201);
     const url = `/api/books/${created.body.id}`;
 
-    expect(created.body.permissions).toEqual({ canEdit: true, canDelete: true });
+    expect(created.body.permissions).toEqual({ canEdit: true, canDelete: true, canReview: false });
     expect(created.body.createdBy.id).toBe(owner.user.id);
 
-    // The other user sees the book as read-only and the server enforces it.
+    // The owner changes and removes their own books while they await review.
+    // (What changes once a book is approved is covered in moderation.test.ts.)
+    await owner.agent
+      .put(url)
+      .send({ ...input, title: 'Renamed' })
+      .expect(200);
+    const withdrawn = await owner.agent
+      .post('/api/books')
+      .send({ ...input, title: 'Second thoughts' })
+      .expect(201);
+    await owner.agent.delete(`/api/books/${withdrawn.body.id}`).expect(204);
+    await owner.agent.get(`/api/books/${withdrawn.body.id}`).expect(404);
+
+    // Once the book is public, the other user sees it as read-only and the
+    // server enforces it.
+    await approveAllBooks();
     const seenByOther = await other.agent.get(url);
-    expect(seenByOther.body.permissions).toEqual({ canEdit: false, canDelete: false });
+    expect(seenByOther.body.permissions).toEqual({
+      canEdit: false,
+      canDelete: false,
+      canReview: false,
+    });
     const update = await other.agent.put(url).send({ ...input, title: 'Hijacked' });
     expect(update.status).toBe(403);
     expect(update.body.error.code).toBe('FORBIDDEN');
     await other.agent.delete(url).expect(403);
 
     const unchanged = await owner.agent.get(url);
-    expect(unchanged.body.title).toBe(input.title);
-
-    await owner.agent
-      .put(url)
-      .send({ ...input, title: 'Renamed' })
-      .expect(200);
-    await owner.agent.delete(url).expect(204);
-    await owner.agent.get(url).expect(404);
+    expect(unchanged.body.title).toBe('Renamed');
   });
 
   it('lets an admin change and delete any book', async () => {
@@ -66,7 +90,11 @@ describe('roles and ownership', () => {
     const url = `/api/books/${created.body.id}`;
 
     const seenByAdmin = await admin.agent.get(url);
-    expect(seenByAdmin.body.permissions).toEqual({ canEdit: true, canDelete: true });
+    expect(seenByAdmin.body.permissions).toEqual({
+      canEdit: true,
+      canDelete: true,
+      canReview: true,
+    });
 
     const updated = await admin.agent.put(url).send({ ...input, title: 'Edited by admin' });
     expect(updated.status).toBe(200);
@@ -104,7 +132,8 @@ describe('creating and updating books', () => {
 
   it('keeps the search index in step when a book’s authors change', async () => {
     const [fantasy] = await createGenres('Fantasy');
-    const { agent } = await signedInAgent('owner@example.com');
+    // An admin, so the book is in the public list the moment it is added.
+    const { agent } = await signedInAgent('owner@example.com', 'ADMIN');
     const input = bookInput({ genreIds: [fantasy!.id], authors: ['Ursula K. Le Guin'] });
     const created = await agent.post('/api/books').send(input);
 
@@ -236,6 +265,7 @@ describe('listing, search and filters', () => {
       publishedYear: 2018,
       genreIds: [science!.id],
     });
+    await approveAllBooks();
 
     return { owner, other, genres: { fantasy: fantasy!, horror: horror!, science: science! } };
   }
@@ -361,6 +391,7 @@ describe('genres and authors', () => {
     const [fantasy] = await createGenres('Fantasy', 'Horror');
     const { agent } = await signedInAgent('owner@example.com');
     await agent.post('/api/books').send(bookInput({ genreIds: [fantasy!.id] }));
+    await approveAllBooks();
 
     const response = await request(app).get('/api/genres').expect(200);
 
@@ -376,6 +407,7 @@ describe('genres and authors', () => {
     await agent
       .post('/api/books')
       .send(bookInput({ genreIds: [fantasy!.id], authors: ['Ursula K. Le Guin', 'Bram Stoker'] }));
+    await approveAllBooks();
 
     const response = await request(app).get('/api/authors').query({ q: 'LE GU' });
 
