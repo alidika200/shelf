@@ -11,11 +11,13 @@ export function BookCard({
   eager,
   signedIn,
   returnTo,
+  reason,
 }: {
   book: Book;
   eager: boolean;
   signedIn: boolean;
   returnTo?: string;
+  reason?: string;
 }) {
   const { pathname, search } = useLocation();
   const libraryUrl = returnTo ?? (pathname === '/' ? '/' : pathname + search);
@@ -26,6 +28,7 @@ export function BookCard({
         <div className="book-caption">
           <h3 title={book.title}>{book.title}</h3>
           <p>{book.authors.map((a) => a.name).join(', ')}</p>
+          {reason && <p className="book-reason">{reason}</p>}
           {book.status === 'APPROVED' ? (
             <Rating book={book} />
           ) : (

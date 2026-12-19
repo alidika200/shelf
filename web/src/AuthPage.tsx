@@ -40,7 +40,8 @@ function AuthForm({ mode }: { mode: Mode }) {
     try {
       const result = await ('name' in input ? api.register(input) : api.login(input));
       changeSession(client, result.user);
-      navigate(state?.returnTo || '/', { replace: true });
+      if (creating) navigate('/', { replace: true, state: { welcome: true } });
+      else navigate(state?.returnTo || '/', { replace: true });
     } catch (error) {
       showFormError(error, setError);
     }
@@ -59,7 +60,7 @@ function AuthForm({ mode }: { mode: Mode }) {
           <h1>{creating ? 'Join Shelf' : 'Welcome back'}</h1>
           <p className="muted">
             {creating
-              ? 'Create an account to add books to the library.'
+              ? 'Create an account to save books and share suggestions.'
               : 'Sign in to manage your books.'}
           </p>
           {creating && (

@@ -1,13 +1,16 @@
-import { Fragment, useState, type CSSProperties } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, ArrowUp, ChevronDown, Shuffle } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { bookList, genres, recommendations, session } from './api';
 import { BookCard } from './catalog/BookCard';
 import { RecommendationRow } from './catalog/RecommendationRow';
 import { Loading, Problem } from './components/Feedback';
 import { HeroScene } from './motion/HeroScene';
 import { useReveal } from './motion/useReveal';
+import './styles/welcome.css';
+
+const WelcomeQuestions = lazy(() => import('./components/WelcomeQuestions'));
 
 // These six illustrated shortcuts work even while the server is starting up.
 const featuredGenres = [
@@ -90,6 +93,14 @@ function RisingWords({ text, from = 0 }: { text: string; from?: number }) {
 
 export function Home() {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const client = useQueryClient();
+  const [questionsOpen, setQuestionsOpen] = useState(!!state?.welcome);
+  const focusPicks = useRef(false);
+  // Consume the registration flag immediately so refresh and Back never reopen the questions.
+  useEffect(() => {
+    if (state?.welcome) navigate('/', { replace: true, state: null, preventScrollReset: true });
+  }, [state, navigate]);
   const recentSection = useReveal<HTMLElement>();
   const contribute = useReveal<HTMLElement>();
   const viewer = useQuery(session);
@@ -99,14 +110,30 @@ export function Home() {
     ...bookList('', user?.id),
     enabled: !viewer.isPending,
   });
-  const { data: picks } = useQuery({
+  const { data: picks, isFetching: refreshingPicks } = useQuery({
     ...recommendations(user?.id),
     enabled: !viewer.isPending,
   });
+  const booksNeeded = user && !picks?.personalised ? (picks?.booksNeeded ?? 0) : 0;
+  function finishQuestions() {
+    focusPicks.current = true;
+    setQuestionsOpen(false);
+    void client.invalidateQueries(
+      { queryKey: recommendations(user?.id).queryKey },
+      { cancelRefetch: false },
+    );
+  }
+  useEffect(() => {
+    if (!focusPicks.current || questionsOpen || refreshingPicks) return;
+    focusPicks.current = false;
+    const heading = document.getElementById('recommendations-heading');
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView?.({ block: 'start' });
+  }, [questionsOpen, refreshingPicks]);
   const recent = books.data?.pages[0]?.items;
   // Fill the second row from the same catalog page without repeating a recommendation.
   const latest = recent
-    ?.filter((book) => !picks?.items.some((pick) => pick.id === book.id))
+    ?.filter((book) => booksNeeded || !picks?.items.some((pick) => pick.id === book.id))
     .slice(0, 6);
 
   function surprise() {
@@ -152,12 +179,15 @@ export function Home() {
 
       <div className="wrap">
         <GenreShelf />
-        {!!picks?.items.length && (
+        {picks && (booksNeeded > 0 || !!picks.items.length) && (
           <RecommendationRow
-            heading={picks.personalised ? 'Recommended for you' : 'Discover something new'}
+            heading={user ? 'Recommended for you' : 'Discover something new'}
             books={picks.items}
             signedIn={!!user}
             returnTo="/"
+            booksNeeded={booksNeeded}
+            reasons={user && picks.personalised ? picks.reasons : undefined}
+            chooseGenres={user ? () => setQuestionsOpen(true) : undefined}
           />
         )}
         {(!recent?.length || !!latest?.length) && (
@@ -206,6 +236,11 @@ export function Home() {
           </a>
         </footer>
       </div>
+      {questionsOpen && user && (
+        <Suspense fallback={<Loading label="Loading questions…" />}>
+          <WelcomeQuestions viewerId={user.id} close={finishQuestions} />
+        </Suspense>
+      )}
     </div>
   );
 }

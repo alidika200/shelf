@@ -13,6 +13,7 @@ import type {
   ListResponse,
   ManagedUser,
   Page,
+  Preferences,
   User,
   LoginInput,
   RecommendationsResponse,
@@ -63,6 +64,8 @@ export const api = {
   register: (input: RegisterInput) =>
     request<{ user: User }>('auth/register', { method: 'POST', body: JSON.stringify(input) }),
   logout: () => request<void>('auth/logout', { method: 'POST' }),
+  setPreferences: (genreIds: string[]) =>
+    request<Preferences>('preferences', { method: 'PUT', body: JSON.stringify({ genreIds }) }),
   users: (term: string, cursor: string | null, signal: AbortSignal) => {
     const params = new URLSearchParams();
     if (term) params.set('q', term);
@@ -176,6 +179,12 @@ export const recommendations = (viewer?: string) =>
     queryKey: ['books', 'catalog', viewer, 'recommendations'],
     queryFn: ({ signal }) => request<RecommendationsResponse>('recommendations', { signal }),
     retry: false,
+  });
+
+export const preferences = (viewer: string) =>
+  queryOptions({
+    queryKey: ['books', 'preferences', viewer],
+    queryFn: ({ signal }) => request<Preferences>('preferences', { signal }),
   });
 
 export const relatedBooks = (id: string, viewer?: string) =>
