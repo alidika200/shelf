@@ -1,8 +1,10 @@
 import { createRequire } from 'node:module';
 import {
   authorListQuerySchema,
+  bookCollectionsInputSchema,
   bookInputSchema,
   bookListQuerySchema,
+  collectionInputSchema,
   ERROR_STATUS,
   LIMITS,
   loginSchema,
@@ -181,6 +183,7 @@ const TAGS = {
   moderation: 'Moderation',
   favourites: 'Favourites',
   shelves: 'Shelves',
+  collections: 'Collections',
   recommendations: 'Recommendations',
   reviews: 'Reviews',
   catalog: 'Catalog',
@@ -201,6 +204,7 @@ const pathParameters = {
   ReviewId: idParameter('reviewId', 'review'),
   ReplyId: idParameter('replyId', 'reply'),
   UserId: idParameter('id', 'user'),
+  CollectionId: idParameter('id', 'collection'),
 };
 
 const parameterRef = (name: keyof typeof pathParameters) => ({
@@ -216,6 +220,8 @@ const NO_REVIEW = 'No book the caller may see has this id, or it has no review w
 const NOT_APPROVED = 'The book is not approved, so it cannot be reviewed yet.';
 const NOT_MODERATOR = 'The caller is neither a volunteer nor an admin.';
 const NOT_ADMIN = 'The caller is not an admin.';
+const NO_COLLECTION = 'The caller has no collection with this id.';
+const NAME_USED = 'The caller already has a collection with this name, ignoring case.';
 const CURSOR = 'The `nextCursor` of the previous page. Omit for the first page.';
 const BAD_QUERY =
   'A query parameter is unknown or out of range, or `cursor` did not come from this API.';
@@ -325,7 +331,7 @@ const paths: OpenApiDocument['paths'] = {
       tag: TAGS.books,
       summary: 'List, search, filter, sort and page books',
       description:
-        '**Access: anyone**, except that `mine`, `favourites` and `shelf` need a session and `status` is for volunteers and admins. Lists approved books unless `mine` or `status` asks for others. Filters combine with AND.',
+        '**Access: anyone**, except that `mine`, `favourites`, `shelf` and `collection` need a session and `status` is for volunteers and admins. Lists approved books unless `mine` or `status` asks for others. Filters combine with AND.',
       access: 'optional',
       parameters: queryParameters(bookListQuerySchema, {
         q: 'Search text, matched against title, description and author names. Word stems match ("wizards" finds "wizard") and the last word may be partial.',
@@ -338,6 +344,7 @@ const paths: OpenApiDocument['paths'] = {
           '`pending`, `approved` or `rejected`. Volunteers and admins only, unless combined with `mine`.',
         shelf:
           "`want-to-read`, `reading`, `read`, or `any` of the caller's shelves. Needs a session.",
+        collection: "Only books in this collection of the caller's. Needs a session.",
         favourites: 'Only books the caller has favourited. Needs a session.',
         sort: 'Defaults to `relevance` when `q` is given and to `newest` otherwise. `rating` puts the best average first and unreviewed books last.',
         limit: 'Page size.',
@@ -470,11 +477,78 @@ const paths: OpenApiDocument['paths'] = {
       operationId: 'removeFromShelf',
       tag: TAGS.shelves,
       summary: 'Take a book off its shelf',
-      description: '**Access: signed in.** Safe to repeat.',
+      description: '**Access: signed in.** Also takes it out of every collection. Safe to repeat.',
       access: 'session',
       parameters: BOOK,
       success: { status: 200, description: 'The resulting state.', schema: 'ShelfResponse' },
       errors: { NOT_FOUND: NO_BOOK },
+    },
+  }),
+
+  '/api/books/{id}/collections': pathItem({
+    put: {
+      operationId: 'setBookCollections',
+      tag: TAGS.collections,
+      summary: 'Choose the collections a book is in',
+      description:
+        '**Access: signed in.** Takes the complete list: the book ends up in exactly these collections. A book that is on no shelf yet goes on `WANT_TO_READ`. An empty list leaves it on its shelf.',
+      access: 'session',
+      parameters: BOOK,
+      body: requestSchema(bookCollectionsInputSchema),
+      success: {
+        status: 200,
+        description: 'Where the book is now.',
+        schema: 'BookCollectionsResponse',
+      },
+      errors: {
+        VALIDATION_ERROR: "An id is not one of the caller's collections.",
+        NOT_FOUND: NO_BOOK,
+      },
+    },
+  }),
+
+  '/api/collections': pathItem({
+    get: {
+      operationId: 'listCollections',
+      tag: TAGS.collections,
+      summary: "List the caller's collections",
+      description: '**Access: signed in.** By name, with the number of books in each.',
+      access: 'session',
+      success: { status: 200, description: 'All collections.', schema: 'CollectionList' },
+    },
+    post: {
+      operationId: 'createCollection',
+      tag: TAGS.collections,
+      summary: 'Create a collection',
+      description: `**Access: signed in.** Up to ${LIMITS.collectionsPerUser.max} per user.`,
+      access: 'session',
+      body: requestSchema(collectionInputSchema),
+      success: { status: 201, description: 'The new collection.', schema: 'Collection' },
+      errors: { NAME_TAKEN: NAME_USED },
+    },
+  }),
+
+  '/api/collections/{id}': pathItem({
+    put: {
+      operationId: 'renameCollection',
+      tag: TAGS.collections,
+      summary: 'Rename a collection',
+      description: '**Access: its owner.** For anyone else it does not exist.',
+      access: 'session',
+      parameters: [parameterRef('CollectionId')],
+      body: requestSchema(collectionInputSchema),
+      success: { status: 200, description: 'The renamed collection.', schema: 'Collection' },
+      errors: { NAME_TAKEN: NAME_USED, NOT_FOUND: NO_COLLECTION },
+    },
+    delete: {
+      operationId: 'deleteCollection',
+      tag: TAGS.collections,
+      summary: 'Delete a collection',
+      description: '**Access: its owner.** Its books stay on their shelves.',
+      access: 'session',
+      parameters: [parameterRef('CollectionId')],
+      success: { status: 204, description: 'Deleted.' },
+      errors: { NOT_FOUND: NO_COLLECTION },
     },
   }),
 
@@ -724,6 +798,7 @@ export const openApiDocument: OpenApiDocument = {
     { name: TAGS.moderation, description: 'Approving and rejecting suggested books.' },
     { name: TAGS.favourites, description: "The caller's private list of favourite books." },
     { name: TAGS.shelves, description: "The caller's private reading shelves." },
+    { name: TAGS.collections, description: 'Private groups of books a reader makes.' },
     { name: TAGS.recommendations, description: 'Books to read next.' },
     { name: TAGS.reviews, description: 'Star ratings, reviews and the reply threads under them.' },
     { name: TAGS.catalog, description: 'Read-only lookups that feed filters and the book form.' },

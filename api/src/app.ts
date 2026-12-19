@@ -16,6 +16,10 @@ import {
   relatedBooksRouter,
 } from './modules/recommendations/recommendations.routes.js';
 import { reviewsRouter } from './modules/reviews/reviews.routes.js';
+import {
+  bookCollectionsRouter,
+  collectionsRouter,
+} from './modules/collections/collections.routes.js';
 import { bookShelfRouter, shelvesRouter } from './modules/shelves/shelves.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
 
@@ -50,11 +54,13 @@ export function createApp(): Express {
   app.use('/api/auth', authRouter);
   app.use('/api/books/:id/reviews', reviewsRouter);
   app.use('/api/books/:id/shelf', bookShelfRouter);
+  app.use('/api/books/:id/collections', bookCollectionsRouter);
   app.use('/api/books/:id/related', relatedBooksRouter);
   app.use('/api/books', booksRouter);
   app.use('/api/genres', genresRouter);
   app.use('/api/authors', authorsRouter);
   app.use('/api/shelves', shelvesRouter);
+  app.use('/api/collections', collectionsRouter);
   app.use('/api/recommendations', recommendationsRouter);
   app.use('/api/users', usersRouter);
 

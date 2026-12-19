@@ -46,6 +46,7 @@ model User {
   reviews       Review[]
   reviewReplies ReviewReply[]
   shelfEntries  ShelfEntry[]
+  collections   Collection[]
 
   @@map("users")
 }
@@ -189,6 +190,8 @@ model ShelfEntry {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
+  collections CollectionBook[]
+
   @@id([userId, bookId])
   /// Lists and counts one user's shelf without reading their other shelves.
   @@index([userId, shelf])
@@ -231,4 +234,39 @@ model ReviewReply {
 
   @@index([reviewId, createdAt])
   @@map("review_replies")
+}
+
+/// A group of books a reader makes for themselves, such as "Summer 2026".
+model Collection {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  /// Lower-cased, whitespace-collapsed name, so "Sci-Fi" and "sci-fi" collide.
+  nameKey   String   @map("name_key")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  books CollectionBook[]
+
+  @@unique([userId, nameKey])
+  /// Redundant as a constraint, but it is what CollectionBook refers to.
+  @@unique([id, userId])
+  @@map("collections")
+}
+
+/// A book in a collection. The user id is part of both foreign keys, so the
+/// database itself guarantees two rules: a collection only holds books its
+/// owner has shelved, and taking a book off the shelves empties it from every
+/// collection.
+model CollectionBook {
+  collectionId String @map("collection_id") @db.Uuid
+  userId       String @map("user_id") @db.Uuid
+  bookId       String @map("book_id") @db.Uuid
+
+  collection Collection @relation(fields: [collectionId, userId], references: [id, userId], onDelete: Cascade)
+  shelfEntry ShelfEntry @relation(fields: [userId, bookId], references: [userId, bookId], onDelete: Cascade)
+
+  @@id([collectionId, bookId])
+  @@index([userId, bookId])
+  @@map("collection_books")
 }

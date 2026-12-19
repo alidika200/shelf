@@ -376,6 +376,15 @@ describe('responses match the documented schemas', () => {
     check('GET /api/books/{id}/related', await agent.get(`${bookUrl}/related`));
     check('GET /api/recommendations', await request(app).get('/api/recommendations'));
     check('GET /api/shelves', await agent.get('/api/shelves'));
+    const collection = await agent.post('/api/collections').send({ name: 'Summer' });
+    check('POST /api/collections', collection);
+    const collectionUrl = `/api/collections/${(collection.body as { id: string }).id}`;
+    check('PUT /api/collections/{id}', await agent.put(collectionUrl).send({ name: 'Autumn' }));
+    check(
+      'PUT /api/books/{id}/collections',
+      await agent.put(`${bookUrl}/collections`).send({ collectionIds: [collection.body.id] }),
+    );
+    check('GET /api/collections', await agent.get('/api/collections'));
     check('PUT /api/books/{id}/favourite', await agent.put(`${bookUrl}/favourite`));
     check('DELETE /api/books/{id}/favourite', await agent.delete(`${bookUrl}/favourite`));
 
@@ -399,6 +408,7 @@ describe('responses match the documented schemas', () => {
       await reader.agent.delete(`${reviewUrl}/replies/${(replied.body as ReviewReply).id}`),
     );
     check('DELETE /api/books/{id}/reviews/{reviewId}', await agent.delete(reviewUrl));
+    check('DELETE /api/collections/{id}', await agent.delete(collectionUrl));
     check('DELETE /api/books/{id}/shelf', await agent.delete(`${bookUrl}/shelf`));
     check('GET /api/users', await admin.agent.get('/api/users'));
     check(

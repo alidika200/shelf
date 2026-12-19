@@ -53,7 +53,17 @@ function bookInclude(viewer: User | undefined) {
     // Same narrowing: at most the viewer's own review of this book.
     reviews: { where: { userId: viewer?.id ?? NOBODY }, include: reviewInclude },
     // And at most the viewer's own shelf entry; shelves are private.
-    shelfEntries: { where: { userId: viewer?.id ?? NOBODY }, select: { shelf: true } },
+    // Collections hang off the shelf entry, so they come with it.
+    shelfEntries: {
+      where: { userId: viewer?.id ?? NOBODY },
+      select: {
+        shelf: true,
+        collections: {
+          select: { collection: { select: { id: true, name: true } } },
+          orderBy: { collection: { nameKey: 'asc' } },
+        },
+      },
+    },
   } satisfies Prisma.BookInclude;
 }
 
@@ -89,6 +99,7 @@ function toBook(
     reviewCount: stats.reviewCount,
     myReview: myReview ? toReview(myReview, viewer) : null,
     myShelf: record.shelfEntries[0]?.shelf ?? null,
+    myCollections: record.shelfEntries[0]?.collections.map(({ collection }) => collection) ?? [],
   };
 }
 
@@ -167,7 +178,9 @@ export async function listBooks(
   viewer: User | undefined,
 ): Promise<Page<Book>> {
   // These filters are about "me", so they mean nothing for a guest.
-  if ((query.mine || query.favourites || query.shelf) && !viewer) throw unauthenticated();
+  if ((query.mine || query.favourites || query.shelf || query.collection) && !viewer) {
+    throw unauthenticated();
+  }
   // Choosing a status across everyone's books is the review queue. Within
   // `mine` anyone may use it: those are the viewer's own books.
   if (query.status && !query.mine) {
@@ -219,6 +232,14 @@ export async function listBooks(
     conditions.push(Prisma.sql`EXISTS (
       SELECT 1 FROM shelf_entries s
       WHERE s.book_id = b.id AND s.user_id = ${viewer.id}::uuid ${onShelf})`);
+  }
+
+  if (query.collection && viewer) {
+    // Matching on the owner too means another reader's collection id finds nothing.
+    conditions.push(Prisma.sql`EXISTS (
+      SELECT 1 FROM collection_books c
+      WHERE c.book_id = b.id AND c.user_id = ${viewer.id}::uuid
+        AND c.collection_id = ${query.collection}::uuid)`);
   }
 
   const where = Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;

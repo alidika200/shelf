@@ -7,7 +7,10 @@ import {
   type ApiError,
   type Author,
   type Book,
+  type BookCollectionsResponse,
   type BookPermissions,
+  type Collection,
+  type CollectionWithCount,
   type FavouriteResponse,
   type FieldError,
   type Genre,
@@ -189,9 +192,25 @@ export const responseSchemas = {
       ...shelf,
       description: "The caller's shelf holding this book. Always `null` for guests.",
     },
+    myCollections: {
+      type: 'array',
+      items: ref('Collection'),
+      description: "The caller's collections holding this book, by name. Always empty for guests.",
+    },
   }),
 
   BookPage: page(ref('Book')),
+  Collection: object<Collection>({ id: uuid, name: string }),
+
+  CollectionWithCount: object<CollectionWithCount>({ id: uuid, name: string, bookCount: count }),
+
+  CollectionList: list(ref('CollectionWithCount')),
+
+  BookCollectionsResponse: object<BookCollectionsResponse>({
+    shelf,
+    collections: { type: 'array', items: ref('Collection') },
+  }),
+
   BookList: list(ref('Book')),
   RecommendationsResponse: object<RecommendationsResponse>({
     personalised: {

@@ -94,6 +94,16 @@ export interface Review {
   replies: ReviewReply[];
 }
 
+/** A group of books a reader made for themselves. Private to that reader. */
+export interface Collection {
+  id: string;
+  name: string;
+}
+
+export interface CollectionWithCount extends Collection {
+  bookCount: number;
+}
+
 export interface Book {
   id: string;
   title: string;
@@ -125,6 +135,8 @@ export interface Book {
   myReview: Review | null;
   /** The shelf the signed-in viewer has put this book on, if any. Always null for guests. */
   myShelf: ShelfStatus | null;
+  /** The viewer's collections that hold this book, by name. Always empty for guests. */
+  myCollections: Collection[];
 }
 
 export interface Page<T> {
@@ -147,6 +159,12 @@ export interface SessionResponse {
 /** Body of `PUT` and `DELETE /api/books/:id/favourite`. */
 export interface FavouriteResponse {
   isFavourite: boolean;
+}
+
+/** Body of `PUT /api/books/:id/collections`: where the book is afterwards. */
+export interface BookCollectionsResponse {
+  shelf: ShelfStatus | null;
+  collections: Collection[];
 }
 
 /** Body of `PUT` and `DELETE /api/books/:id/shelf`: the book's shelf afterwards. */

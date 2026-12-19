@@ -10,7 +10,7 @@ export const PASSWORD = 'correct-horse-battery';
 /** Empties every table. Called before each test so tests cannot affect each other. */
 export async function resetDatabase(): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE review_replies, reviews, shelf_entries, favourites, book_authors, book_genres, books, authors, genres, sessions, users RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE collection_books, collections, review_replies, reviews, shelf_entries, favourites, book_authors, book_genres, books, authors, genres, sessions, users RESTART IDENTITY CASCADE',
   );
 }
 

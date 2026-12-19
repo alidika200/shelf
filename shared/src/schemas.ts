@@ -32,6 +32,8 @@ export const LIMITS = {
   replyBody: { max: 1000 },
   pageSize: { min: 1, max: 60, default: 24 },
   authorSuggestions: { min: 1, max: 50, default: 10 },
+  collectionName: { max: 50 },
+  collectionsPerUser: { max: 50 },
   rejectionReason: { max: 500 },
 } as const;
 
@@ -144,6 +146,23 @@ export const rejectBookSchema = z.strictObject({
     .optional(),
 });
 
+/** Body of `POST /api/collections` and `PUT /api/collections/:id`. */
+export const collectionInputSchema = z.strictObject({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Give the collection a name')
+    .max(LIMITS.collectionName.max, `Name must be at most ${LIMITS.collectionName.max} characters`),
+});
+
+/**
+ * Body of `PUT /api/books/:id/collections`: every collection the book should be
+ * in. The complete list, so ticking boxes is one request that is safe to repeat.
+ */
+export const bookCollectionsInputSchema = z.strictObject({
+  collectionIds: z.array(z.uuid('Unknown collection')).max(LIMITS.collectionsPerUser.max),
+});
+
 /** Body of `PUT /api/books/:id/shelf`. */
 export const shelfInputSchema = z.strictObject({
   shelf: z.enum(SHELF_STATUSES, 'Choose a shelf: WANT_TO_READ, READING or READ'),
@@ -202,6 +221,8 @@ export const bookListQuerySchema = z.strictObject({
     .transform((value) => value.toUpperCase().replaceAll('-', '_'))
     .pipe(z.enum(SHELF_FILTERS, 'Unknown shelf'))
     .optional(),
+  /** Only books in this collection of the signed-in user. */
+  collection: z.uuid('Unknown collection').optional(),
   sort: z.enum(BOOK_SORTS).optional(),
   limit: z.coerce
     .number()
@@ -279,6 +300,8 @@ export type ReviewInput = z.input<typeof reviewInputSchema>;
 export type ReplyInput = z.input<typeof replyInputSchema>;
 export type RejectBookInput = z.input<typeof rejectBookSchema>;
 export type ShelfInput = z.input<typeof shelfInputSchema>;
+export type CollectionInput = z.input<typeof collectionInputSchema>;
+export type BookCollectionsInput = z.input<typeof bookCollectionsInputSchema>;
 export type UserRoleInput = z.input<typeof userRoleInputSchema>;
 
 /** What the server works with after parsing. */
@@ -298,6 +321,7 @@ export interface BookListParams {
   favourites?: boolean;
   status?: BookStatus;
   shelf?: ShelfFilter;
+  collection?: string;
   sort?: BookSort;
   limit?: number;
   cursor?: string;
