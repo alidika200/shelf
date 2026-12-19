@@ -1,0 +1,164 @@
+import { z } from 'zod';
+
+/**
+ * Request validation. The API parses every request with these schemas and the
+ * web app uses the same ones as form resolvers, so the two cannot drift.
+ */
+
+export const LIMITS = {
+  email: { max: 254 },
+  // bcrypt ignores everything past 72 bytes, so longer passwords are refused
+  // rather than silently truncated.
+  password: { min: 8, max: 72 },
+  userName: { max: 80 },
+  title: { max: 200 },
+  description: { max: 5000 },
+  coverUrl: { max: 500 },
+  publishedYear: { min: 1, max: 2100 },
+  authorName: { max: 120 },
+  authorsPerBook: { min: 1, max: 10 },
+  genresPerBook: { min: 1, max: 5 },
+  searchQuery: { max: 100 },
+  pageSize: { min: 1, max: 60, default: 24 },
+  authorSuggestions: { min: 1, max: 50, default: 10 },
+} as const;
+
+export const BOOK_SORTS = ['relevance', 'newest', 'title', 'year'] as const;
+export type BookSort = (typeof BOOK_SORTS)[number];
+
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(LIMITS.email.max, 'Email is too long')
+  .pipe(z.email('Enter a valid email address'));
+
+export const registerSchema = z.strictObject({
+  email,
+  password: z
+    .string()
+    .min(LIMITS.password.min, `Password must be at least ${LIMITS.password.min} characters`)
+    .max(LIMITS.password.max, `Password must be at most ${LIMITS.password.max} characters`),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Name is required')
+    .max(LIMITS.userName.max, `Name must be at most ${LIMITS.userName.max} characters`),
+});
+
+export const loginSchema = z.strictObject({
+  email,
+  // No length rules on login: a wrong password should fail as invalid
+  // credentials, not reveal the password policy.
+  password: z.string().min(1, 'Password is required'),
+});
+
+export const bookInputSchema = z.strictObject({
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Title is required')
+    .max(LIMITS.title.max, `Title must be at most ${LIMITS.title.max} characters`),
+  description: z
+    .string()
+    .trim()
+    .max(LIMITS.description.max, `Description must be at most ${LIMITS.description.max} characters`)
+    .nullish(),
+  // An empty string is accepted and stored as "no cover", so a cleared form
+  // field does not need special handling on the client.
+  coverUrl: z
+    .string()
+    .trim()
+    .max(LIMITS.coverUrl.max, 'Cover URL is too long')
+    .pipe(z.union([z.literal(''), z.url({ protocol: /^https?$/ })], 'Enter a valid http(s) URL'))
+    .nullish(),
+  publishedYear: z
+    .number('Year must be a number')
+    .int('Year must be a whole number')
+    .min(LIMITS.publishedYear.min, 'Enter a valid year')
+    .max(LIMITS.publishedYear.max, 'Enter a valid year')
+    .nullish(),
+  authors: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1, 'Author name is required')
+        .max(LIMITS.authorName.max, 'Author name is too long'),
+    )
+    .min(LIMITS.authorsPerBook.min, 'Add at least one author')
+    .max(LIMITS.authorsPerBook.max, `Add at most ${LIMITS.authorsPerBook.max} authors`),
+  genreIds: z
+    .array(z.uuid('Unknown genre'))
+    .min(LIMITS.genresPerBook.min, 'Choose at least one genre')
+    .max(LIMITS.genresPerBook.max, `Choose at most ${LIMITS.genresPerBook.max} genres`),
+});
+
+const year = z.coerce
+  .number('Year must be a number')
+  .int('Year must be a whole number')
+  .min(LIMITS.publishedYear.min)
+  .max(LIMITS.publishedYear.max);
+
+/** Query string of `GET /api/books`. Values arrive as strings and are coerced. */
+export const bookListQuerySchema = z.strictObject({
+  q: z.string().trim().max(LIMITS.searchQuery.max).optional(),
+  /** Comma-separated genre slugs; a book matches if it has any of them. */
+  genres: z
+    .string()
+    .transform((value) =>
+      value
+        .split(',')
+        .map((slug) => slug.trim().toLowerCase())
+        .filter(Boolean),
+    )
+    .optional(),
+  authorId: z.uuid().optional(),
+  yearFrom: year.optional(),
+  yearTo: year.optional(),
+  mine: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+  sort: z.enum(BOOK_SORTS).optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(LIMITS.pageSize.min)
+    .max(LIMITS.pageSize.max)
+    .default(LIMITS.pageSize.default),
+  cursor: z.string().min(1).max(200).optional(),
+});
+
+/** Query string of `GET /api/authors`. */
+export const authorListQuerySchema = z.strictObject({
+  q: z.string().trim().max(LIMITS.authorName.max).optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(LIMITS.authorSuggestions.min)
+    .max(LIMITS.authorSuggestions.max)
+    .default(LIMITS.authorSuggestions.default),
+});
+
+/** What a form or client sends. */
+export type RegisterInput = z.input<typeof registerSchema>;
+export type LoginInput = z.input<typeof loginSchema>;
+export type BookInput = z.input<typeof bookInputSchema>;
+
+/** What the server works with after parsing. */
+export type BookListQuery = z.output<typeof bookListQuerySchema>;
+export type AuthorListQuery = z.output<typeof authorListQuerySchema>;
+
+/** Filters the web app can put on `GET /api/books`, before serialisation. */
+export interface BookListParams {
+  q?: string;
+  genres?: string[];
+  authorId?: string;
+  yearFrom?: number;
+  yearTo?: number;
+  mine?: boolean;
+  sort?: BookSort;
+  limit?: number;
+  cursor?: string;
+}
