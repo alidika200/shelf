@@ -7,9 +7,10 @@ import { z } from 'zod';
 
 export const LIMITS = {
   email: { max: 254 },
-  // bcrypt ignores everything past 72 bytes, so longer passwords are refused
-  // rather than silently truncated.
-  password: { min: 8, max: 72 },
+  // bcrypt only hashes the first 72 BYTES of its input, so longer passwords
+  // are refused rather than silently truncated. `maxBytes` is measured in
+  // UTF-8, where one character can take up to four bytes.
+  password: { min: 8, maxBytes: 72 },
   userName: { max: 80 },
   title: { max: 200 },
   description: { max: 5000 },
@@ -33,12 +34,31 @@ const email = z
   .max(LIMITS.email.max, 'Email is too long')
   .pipe(z.email('Enter a valid email address'));
 
+/**
+ * Length of a string once encoded as UTF-8. Written out by hand because this
+ * package targets both Node and the browser and declares neither's globals.
+ */
+export function utf8ByteLength(value: string): number {
+  let bytes = 0;
+  for (const character of value) {
+    const codePoint = character.codePointAt(0) ?? 0;
+    if (codePoint <= 0x7f) bytes += 1;
+    else if (codePoint <= 0x7ff) bytes += 2;
+    else if (codePoint <= 0xffff) bytes += 3;
+    else bytes += 4;
+  }
+  return bytes;
+}
+
 export const registerSchema = z.strictObject({
   email,
   password: z
     .string()
     .min(LIMITS.password.min, `Password must be at least ${LIMITS.password.min} characters`)
-    .max(LIMITS.password.max, `Password must be at most ${LIMITS.password.max} characters`),
+    .refine(
+      (value) => utf8ByteLength(value) <= LIMITS.password.maxBytes,
+      `Password is too long (at most ${LIMITS.password.maxBytes} bytes; accented characters and emoji count as more than one)`,
+    ),
   name: z
     .string()
     .trim()
