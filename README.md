@@ -101,7 +101,19 @@ npm test
 ```
 
 - **API** — integration tests send real HTTP requests to the Express app and run against a separate `library_test` database, which the test setup creates and migrates. They cover registration and login, session expiry and logout, the cross-origin check, role and ownership rules, author de-duplication, search, every filter and sort, pagination and the seed.
-- **Web** — component tests for forms, filtering and API integration, plus a Playwright journey. See `web/` for details.
+- **Web** — component tests for navigation, permissions and the book forms. See [web/README.md](web/README.md).
+
+### End-to-end tests
+
+Two Playwright journeys drive a real browser against a running stack: browsing and filtering on a phone-sized screen, and signing in, then adding, finding, editing and deleting a book. They are run separately from `npm test`.
+
+```bash
+npx playwright install chromium                                   # once
+docker compose up --build -d                                      # the app on port 8080
+E2E_BASE_URL=http://localhost:8080 npm run test:e2e -w web
+```
+
+They sign in with the demo account, using the local values from `.env`.
 
 The API tests use a real database on purpose: the behaviour worth testing (full-text search, unique indexes, cascades, transactions) lives in PostgreSQL and would not be exercised by mocks.
 
