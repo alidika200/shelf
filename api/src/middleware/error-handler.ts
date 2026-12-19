@@ -37,6 +37,9 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
         ? 'The request body is too large.'
         : 'The request body is not valid JSON.',
     );
+  } else if (error instanceof URIError) {
+    // Express could not decode the path, e.g. `/api/books/%E0%A4%A`.
+    appError = new AppError('VALIDATION_ERROR', 'The request URL is malformed.');
   } else {
     logger.error({ err: error, method: req.method, path: req.path }, 'Unhandled error');
     appError = new AppError('INTERNAL_ERROR', 'Something went wrong. Please try again.');

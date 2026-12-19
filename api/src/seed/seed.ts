@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { prisma, type TransactionClient } from '../db.js';
-import { nameKey } from '../lib/text.js';
+import { nameKey, normaliseName } from '../lib/text.js';
 
 /**
  * Loads the starter library: the starter accounts, genres and the Open Library
@@ -173,7 +173,8 @@ export async function seedDatabase(): Promise<SeedResult> {
   for (const book of snapshot.books) {
     for (const name of book.authors) {
       const key = nameKey(name);
-      if (!authors.has(key)) authors.set(key, { id: randomUUID(), name, nameKey: key });
+      if (!authors.has(key))
+        authors.set(key, { id: randomUUID(), name: normaliseName(name), nameKey: key });
     }
   }
 

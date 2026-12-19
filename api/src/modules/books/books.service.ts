@@ -328,18 +328,19 @@ async function resolveAuthors(
     if (!unique.has(nameKey(name))) unique.set(nameKey(name), name);
   }
 
-  const authors: { id: string; name: string }[] = [];
-  for (const [key, name] of unique) {
-    // `update: {}` keeps the existing spelling; the first one entered wins.
-    authors.push(
-      await tx.author.upsert({
-        where: { nameKey: key },
-        update: {},
-        create: { name, nameKey: key },
-      }),
-    );
-  }
-  return authors;
+  // ON CONFLICT DO NOTHING: an existing author keeps its spelling, and a request
+  // adding the same author at the same moment waits instead of failing. Sorted,
+  // so two such requests take their locks in the same order and cannot deadlock.
+  const keys = [...unique.keys()];
+  await tx.author.createMany({
+    data: keys.toSorted().map((key) => ({ name: unique.get(key)!, nameKey: key })),
+    skipDuplicates: true,
+  });
+
+  // Back in the order the names were entered.
+  const found = await tx.author.findMany({ where: { nameKey: { in: keys } } });
+  const byKey = new Map(found.map((author) => [author.nameKey, author]));
+  return keys.map((key) => byKey.get(key)!);
 }
 
 async function assertGenresExist(tx: TransactionClient, genreIds: string[]): Promise<void> {
@@ -508,12 +509,11 @@ export async function setFavourite(
 ): Promise<FavouriteResponse> {
   await assertBookVisible(bookId, viewer);
 
-  const key = { userId_bookId: { userId: viewer.id, bookId } };
   if (isFavourite) {
-    await prisma.favourite.upsert({
-      where: key,
-      update: {},
-      create: { userId: viewer.id, bookId },
+    // A single INSERT ... ON CONFLICT DO NOTHING, so a double click is harmless.
+    await prisma.favourite.createMany({
+      data: [{ userId: viewer.id, bookId }],
+      skipDuplicates: true,
     });
   } else {
     await prisma.favourite.deleteMany({ where: { userId: viewer.id, bookId } });

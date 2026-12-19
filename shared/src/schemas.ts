@@ -157,7 +157,9 @@ const year = z.coerce
 
 /** Query string of `GET /api/books`. Values arrive as strings and are coerced. */
 export const bookListQuerySchema = z.strictObject({
-  q: z.string().trim().max(LIMITS.searchQuery.max).optional(),
+  // Composed form (NFC), the form names are stored in, so an accent typed as a
+  // separate character still matches.
+  q: z.string().normalize('NFC').trim().max(LIMITS.searchQuery.max).optional(),
   /** Comma-separated genre slugs; a book matches if it has any of them. */
   genres: z
     .string()

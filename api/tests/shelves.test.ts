@@ -373,4 +373,18 @@ describe('shelf counts', () => {
       total: 1,
     });
   });
+
+  it('accepts a double click on a book that is not on a shelf yet', async () => {
+    const [fantasy] = await createGenres('Fantasy');
+    const { agent } = await signedInAgent('double@example.com', 'ADMIN');
+    const book = await agent.post('/api/books').send(bookInput({ genreIds: [fantasy!.id] }));
+    const url = `/api/books/${book.body.id}/shelf`;
+
+    const responses = await Promise.all(
+      Array.from({ length: 8 }, () => agent.put(url).send({ shelf: 'READING' })),
+    );
+
+    expect(responses.map((response) => response.status)).toEqual(Array(8).fill(200));
+    expect(await prisma.shelfEntry.count()).toBe(1);
+  });
 });

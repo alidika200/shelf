@@ -9,6 +9,7 @@ import { prisma } from '../../db.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { decodeCursor, encodeCursor } from '../../lib/cursor.js';
 import { forbidden, notFound } from '../../lib/errors.js';
+import { retryOnConflict } from '../../lib/retry-on-conflict.js';
 import { emptyToNull } from '../../lib/text.js';
 import { canSeeBook } from '../books/books.policy.js';
 
@@ -162,12 +163,14 @@ export async function saveMyReview(
   await assertBookAccess(bookId, viewer, 'write');
 
   const fields = { rating: input.rating, body: emptyToNull(input.body) };
-  const record = await prisma.review.upsert({
-    where: { userId_bookId: { userId: viewer.id, bookId } },
-    update: fields,
-    create: { ...fields, userId: viewer.id, bookId },
-    include: reviewInclude,
-  });
+  const record = await retryOnConflict(() =>
+    prisma.review.upsert({
+      where: { userId_bookId: { userId: viewer.id, bookId } },
+      update: fields,
+      create: { ...fields, userId: viewer.id, bookId },
+      include: reviewInclude,
+    }),
+  );
   return toReview(record, viewer);
 }
 
@@ -183,7 +186,9 @@ export async function deleteReview(bookId: string, reviewId: string, viewer: Use
   if (!canDeleteReview(viewer, review.userId)) {
     throw forbidden('You can only delete your own review.');
   }
-  await prisma.review.delete({ where: { id: reviewId } });
+  // Counted, so the slower of two simultaneous deletes is a 404, not an error.
+  const { count } = await prisma.review.deleteMany({ where: { id: reviewId } });
+  if (count === 0) throw notFound('Review');
 }
 
 // ---------------------------------------------------------------------------
@@ -232,5 +237,6 @@ export async function deleteReply(
   if (!canDeleteReview(viewer, reply.userId)) {
     throw forbidden('You can only delete your own reply.');
   }
-  await prisma.reviewReply.delete({ where: { id: replyId } });
+  const { count } = await prisma.reviewReply.deleteMany({ where: { id: replyId } });
+  if (count === 0) throw notFound('Reply');
 }

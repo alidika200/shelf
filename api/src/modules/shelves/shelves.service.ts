@@ -1,5 +1,6 @@
 import type { ShelfCounts, ShelfResponse, ShelfStatus, User } from '@book-library/shared';
 import { prisma } from '../../db.js';
+import { retryOnConflict } from '../../lib/retry-on-conflict.js';
 import { visibleBooksSql } from '../books/books.policy.js';
 import { assertBookVisible } from '../books/books.service.js';
 
@@ -20,11 +21,13 @@ export async function setShelf(
   await assertBookVisible(bookId, viewer);
 
   if (shelf) {
-    await prisma.shelfEntry.upsert({
-      where: { userId_bookId: { userId: viewer.id, bookId } },
-      update: { shelf },
-      create: { userId: viewer.id, bookId, shelf },
-    });
+    await retryOnConflict(() =>
+      prisma.shelfEntry.upsert({
+        where: { userId_bookId: { userId: viewer.id, bookId } },
+        update: { shelf },
+        create: { userId: viewer.id, bookId, shelf },
+      }),
+    );
   } else {
     await prisma.shelfEntry.deleteMany({ where: { userId: viewer.id, bookId } });
   }

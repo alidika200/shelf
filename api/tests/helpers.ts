@@ -56,3 +56,45 @@ export function bookInput(overrides: Partial<BookInput> & Pick<BookInput, 'genre
     ...overrides,
   };
 }
+
+/** Number of rows in every table, for asserting that an operation left the rest alone. */
+export async function rowCounts() {
+  const [
+    users,
+    sessions,
+    books,
+    authors,
+    genres,
+    bookAuthors,
+    bookGenres,
+    favourites,
+    reviews,
+    reviewReplies,
+    shelfEntries,
+  ] = await Promise.all([
+    prisma.user.count(),
+    prisma.session.count(),
+    prisma.book.count(),
+    prisma.author.count(),
+    prisma.genre.count(),
+    prisma.bookAuthor.count(),
+    prisma.bookGenre.count(),
+    prisma.favourite.count(),
+    prisma.review.count(),
+    prisma.reviewReply.count(),
+    prisma.shelfEntry.count(),
+  ]);
+  return {
+    users,
+    sessions,
+    books,
+    authors,
+    genres,
+    bookAuthors,
+    bookGenres,
+    favourites,
+    reviews,
+    reviewReplies,
+    shelfEntries,
+  };
+}

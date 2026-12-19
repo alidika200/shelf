@@ -140,7 +140,7 @@ async function fetchDescription(workKey: string): Promise<string | null> {
 }
 
 function normalise(value: string): string {
-  return value.trim().replace(/\s+/g, ' ');
+  return value.normalize('NFC').trim().replace(/\s+/g, ' ');
 }
 
 function validYear(year: number | undefined): number | null {
