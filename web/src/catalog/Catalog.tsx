@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import {
@@ -19,6 +19,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { Loading, Problem } from '../components/Feedback';
 import { SearchBanner } from './SearchBanner';
 import { FilterDialog } from './FilterDialog';
+import { CatalogPager } from './CatalogPager';
 import { catalogParams, readFilters, searchParams, type Filters } from './filters';
 
 function BookCard({ book, eager, signedIn }: { book: Book; eager: boolean; signedIn: boolean }) {
@@ -151,6 +152,7 @@ export function Catalog() {
   });
   const items = books.data?.pages.flatMap((page) => page.items);
   const count = books.data?.pages[0]?.total;
+  const list = useRef<HTMLUListElement>(null);
   const needsLogin =
     (personal && user === null) ||
     (books.error instanceof RequestError && books.error.problem.code === 'UNAUTHENTICATED');
@@ -295,31 +297,13 @@ export function Catalog() {
               </div>
             )}
             {!!items?.length && (
-              <ul className={`book-list ${view}`} aria-busy={books.isPlaceholderData}>
+              <ul ref={list} className={`book-list ${view}`} aria-busy={books.isPlaceholderData}>
                 {items.map((book, index) => (
                   <BookCard book={book} key={book.id} eager={index < 6} signedIn={!!user} />
                 ))}
               </ul>
             )}
-            {books.isError && (
-              <Problem
-                error={books.error}
-                retry={books.isFetchNextPageError ? books.fetchNextPage : books.refetch}
-              />
-            )}
-            {books.hasNextPage && !books.isError && (
-              <div className="load-more">
-                <button
-                  type="button"
-                  disabled={books.isFetching}
-                  className="button outline"
-                  onClick={() => books.fetchNextPage()}
-                >
-                  {books.isFetchingNextPage ? 'Loading…' : 'Load more'}
-                  <ChevronDown />
-                </button>
-              </div>
-            )}
+            <CatalogPager books={books} list={list} resetKey={query} />
           </>
         )}
       </section>

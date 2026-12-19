@@ -8,7 +8,8 @@ test('a guest can page through the catalog and filter on a phone', async ({ page
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const books = page.getByRole('listitem');
   await expect(books).toHaveCount(LIMITS.pageSize.default);
-  await page.getByRole('button', { name: 'Load more' }).click();
+  // Nearing the end of the list loads the next page without a click.
+  await books.last().scrollIntoViewIfNeeded();
   await expect(books).toHaveCount(2 * LIMITS.pageSize.default);
 
   await page.getByRole('button', { name: 'Filters' }).click();
