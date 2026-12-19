@@ -1,6 +1,6 @@
 # Shelf — a book library
 
-A web application for browsing, searching and managing a shared library of books. It has a React front end and a Node API backed by PostgreSQL, and ships with 283 real books from [Open Library](https://openlibrary.org).
+A web application for browsing, searching and managing a shared library of books. It has a React front end and a Node API backed by PostgreSQL, and ships with 324 real books from [Open Library](https://openlibrary.org).
 
 - **Live app:** _added after deployment_
 - **Design decisions and AI usage:** [DECISIONS.md](DECISIONS.md)
@@ -11,16 +11,19 @@ A web application for browsing, searching and managing a shared library of books
 - Search by title, author or description. Results are ranked, and the last word you type matches as a prefix, so `harr` finds "Harry Potter".
 - Filter by genre, author and year range, show only the books you added, and sort by relevance, newest, title or year.
 - Create an account and sign in.
-- Add books, and edit or delete the ones you added. Administrators can edit or delete any book.
+- Suggest a book that is missing from the library. Volunteers and administrators approve or reject suggestions, and only approved books appear in the public catalogue.
+- Mark books as favourites and list just those.
+- Rate a book from one to five stars with an optional written review, and reply to other people's reviews. Books show their average rating and can be sorted by it.
 - Works on phone, tablet and desktop.
 
 ### Roles
 
-| Who   | Can do                                       |
-| ----- | -------------------------------------------- |
-| Guest | Browse, search and filter                    |
-| User  | Also add books, and edit or delete their own |
-| Admin | Also edit or delete any book                 |
+| Who       | Can do                                                                                         |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| Guest     | Browse, search and filter                                                                      |
+| User      | Also suggest books, and edit or delete their own until approved; favourite, review and reply   |
+| Volunteer | Also approve or reject suggestions, and edit any book; books they add are approved immediately |
+| Admin     | Also delete any book, review or reply                                                          |
 
 The rules are enforced by the API. Each book in a response carries `permissions.canEdit` and `permissions.canDelete` for the current viewer, and the UI shows controls from those flags.
 
@@ -55,12 +58,13 @@ If a port is already in use, set `WEB_PORT`, `API_PORT` or `POSTGRES_PORT`, for 
 
 ### Starter accounts (local only)
 
-| Role  | Email               | Password             |
-| ----- | ------------------- | -------------------- |
-| Admin | `admin@example.com` | `admin-password-123` |
-| User  | `demo@example.com`  | `demo-password-123`  |
+| Role      | Email                   | Password                 |
+| --------- | ----------------------- | ------------------------ |
+| Admin     | `admin@example.com`     | `admin-password-123`     |
+| Volunteer | `volunteer@example.com` | `volunteer-password-123` |
+| User      | `demo@example.com`      | `demo-password-123`      |
 
-The demo user owns 12 of the seeded books, so you can see the difference between your own books and other people's straight away. These passwords are defaults for local use; the hosted app uses different ones set in its environment.
+The demo user owns 14 of the seeded books, so you can see the difference between your own books and other people's straight away. These passwords are defaults for local use; the hosted app uses different ones set in its environment.
 
 To start again from an empty database: `docker compose down --volumes`.
 
@@ -100,7 +104,7 @@ npm run db:up     # the API tests need PostgreSQL
 npm test
 ```
 
-- **API** — integration tests send real HTTP requests to the Express app and run against a separate `library_test` database, which the test setup creates and migrates. They cover registration and login, session expiry and logout, the cross-origin check, role and ownership rules, author de-duplication, search, every filter and sort, pagination and the seed.
+- **API** — integration tests send real HTTP requests to the Express app and run against a separate `library_test` database, which the test setup creates and migrates. They cover registration and login, session expiry and logout, the cross-origin check, role and ownership rules, author de-duplication, search, every filter and sort, pagination, favourites, reviews and reply threads, and the seed.
 - **Web** — component tests for navigation, permissions and the book forms. See [web/README.md](web/README.md).
 
 ### End-to-end tests
@@ -140,22 +144,31 @@ docker/   Dockerfiles, nginx config, API entrypoint
 
 All endpoints are under `/api` and exchange JSON.
 
-| Method and path           | Access         | Purpose                             |
-| ------------------------- | -------------- | ----------------------------------- |
-| `GET /api/health`         | Public         | Liveness check                      |
-| `POST /api/auth/register` | Public         | Create an account and sign in       |
-| `POST /api/auth/login`    | Public         | Sign in                             |
-| `POST /api/auth/logout`   | Public         | Sign out                            |
-| `GET /api/auth/me`        | Public         | Current user, or `null`             |
-| `GET /api/books`          | Public         | List, search, filter, sort and page |
-| `GET /api/books/:id`      | Public         | One book                            |
-| `POST /api/books`         | Signed in      | Add a book                          |
-| `PUT /api/books/:id`      | Owner or admin | Replace a book                      |
-| `DELETE /api/books/:id`   | Owner or admin | Delete a book                       |
-| `GET /api/genres`         | Public         | Genres with book counts             |
-| `GET /api/authors`        | Public         | Author suggestions                  |
+| Method and path                                            | Access                                   | Purpose                                      |
+| ---------------------------------------------------------- | ---------------------------------------- | -------------------------------------------- |
+| `GET /api/health`                                          | Public                                   | Liveness check                               |
+| `POST /api/auth/register`                                  | Public                                   | Create an account and sign in                |
+| `POST /api/auth/login`                                     | Public                                   | Sign in                                      |
+| `POST /api/auth/logout`                                    | Public                                   | Sign out                                     |
+| `GET /api/auth/me`                                         | Public                                   | Current user, or `null`                      |
+| `GET /api/books`                                           | Public                                   | List, search, filter, sort and page          |
+| `GET /api/books/:id`                                       | Public                                   | One book                                     |
+| `POST /api/books`                                          | Signed in                                | Suggest a book, or add one as a moderator    |
+| `PUT /api/books/:id`                                       | Owner until approved, volunteer or admin | Replace a book                               |
+| `DELETE /api/books/:id`                                    | Owner until approved, or admin           | Delete a book                                |
+| `POST /api/books/:id/approve`                              | Volunteer or admin                       | Approve a suggestion                         |
+| `POST /api/books/:id/reject`                               | Volunteer or admin                       | Reject a suggestion, with an optional reason |
+| `PUT /api/books/:id/favourite`                             | Signed in                                | Mark a book as a favourite                   |
+| `DELETE /api/books/:id/favourite`                          | Signed in                                | Remove it from favourites                    |
+| `GET /api/books/:id/reviews`                               | Public                                   | Reviews of a book, each with its replies     |
+| `PUT /api/books/:id/reviews/mine`                          | Signed in                                | Write or replace your review                 |
+| `DELETE /api/books/:id/reviews/:reviewId`                  | Author or admin                          | Delete a review and its thread               |
+| `POST /api/books/:id/reviews/:reviewId/replies`            | Signed in                                | Reply to a review                            |
+| `DELETE /api/books/:id/reviews/:reviewId/replies/:replyId` | Author or admin                          | Delete a reply                               |
+| `GET /api/genres`                                          | Public                                   | Genres with book counts                      |
+| `GET /api/authors`                                         | Public                                   | Author suggestions                           |
 
-`GET /api/books` accepts `q`, `genres` (comma-separated slugs), `authorId`, `yearFrom`, `yearTo`, `mine`, `sort` (`relevance`, `newest`, `title`, `year`), `limit` and `cursor`. It returns `{ items, nextCursor, total }`; pass `nextCursor` back as `cursor` for the next page.
+`GET /api/books` accepts `q`, `genres` (comma-separated slugs), `authorId`, `yearFrom`, `yearTo`, `mine`, `favourites`, `status`, `sort` (`relevance`, `newest`, `title`, `year`, `rating`), `limit` and `cursor`. It returns `{ items, nextCursor, total }`; pass `nextCursor` back as `cursor` for the next page.
 
 Every error has the same shape:
 

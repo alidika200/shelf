@@ -32,3 +32,6 @@ Thumbs.db
 
 # Generated Prisma client (rebuilt by `prisma generate`)
 api/src/generated/
+
+# Local agent tooling
+.claude/
