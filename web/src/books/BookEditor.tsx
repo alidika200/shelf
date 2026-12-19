@@ -15,6 +15,7 @@ import { BackLink, Loading, Missing, Problem } from '../components/Feedback';
 import { Field, fieldProps, showFormError } from '../components/Field';
 import { AuthorPicker } from '../components/AuthorPicker';
 import { Cover } from '../components/Cover';
+import { SimilarBooks } from './SimilarBooks';
 
 export default function BookEditor() {
   const { id } = useParams();
@@ -66,7 +67,7 @@ function BookForm({ book, viewer }: { book?: Book; viewer: User }) {
   });
   const [title, authors, genreIds, url] = watch(['title', 'authors', 'genreIds', 'coverUrl']);
   const coverUrl = url && /^https?:\/\//i.test(url.trim()) ? url.trim() : null;
-  const returnTo = book ? `/books/${book.id}` : '/';
+  const returnTo = book ? `/books/${book.id}` : '/library';
   const suggesting = !book && viewer.role === 'USER';
   const resubmitting = book?.status === 'REJECTED' && !book.permissions.canReview;
   const heading = book ? 'Edit book' : suggesting ? 'Suggest a book' : 'Add book';
@@ -126,6 +127,7 @@ function BookForm({ book, viewer }: { book?: Book; viewer: User }) {
               required
             />
           </Field>
+          {suggesting && <SimilarBooks title={title} viewerId={viewer.id} />}
           <Field
             id="authors"
             label="Authors"
