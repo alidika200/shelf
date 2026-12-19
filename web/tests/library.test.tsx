@@ -602,13 +602,33 @@ it('passes an opaque cursor unchanged and starts a new page when the sort change
   );
 });
 
+it('checks names as the reader types and allows clearing an optional last name', async () => {
+  const { interact } = openPage('/register');
+  const first = await screen.findByLabelText('First name');
+  const last = screen.getByLabelText('Last name (optional)');
+  expect(first).toBeRequired();
+  expect(last).not.toBeRequired();
+  expect(first).toHaveAttribute('autocomplete', 'given-name');
+  expect(last).toHaveAttribute('autocomplete', 'family-name');
+  await interact.type(last, 'Reader2');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Use letters');
+  expect(last).toHaveAttribute('aria-invalid', 'true');
+  expect(last).toHaveAccessibleDescription(/Use letters/);
+  await interact.clear(last);
+  await waitFor(() => expect(last).toHaveAttribute('aria-invalid', 'false'));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 it('validates registration and displays duplicate email errors from the API', async () => {
   const { interact } = openPage('/register');
   const submit = await screen.findByRole('button', { name: 'Create account' });
   await interact.click(submit);
-  expect(await screen.findByText('Name is required')).toBeVisible();
+  expect(await screen.findByText('First name is required')).toBeVisible();
+  expect(screen.getByLabelText('Last name (optional)')).toHaveAttribute('aria-invalid', 'false');
   expect(fetchMock).not.toHaveBeenCalled();
-  await interact.type(screen.getByLabelText('Name'), reader.name);
+  await interact.type(screen.getByLabelText('First name'), reader.name);
+  await interact.type(screen.getByLabelText('Last name (optional)'), '  O’Neill ');
   await interact.type(screen.getByLabelText('Email address'), reader.email);
   await interact.type(screen.getByLabelText('Password'), 'example-password');
   fetchMock.mockResolvedValueOnce(
@@ -616,11 +636,18 @@ it('validates registration and displays duplicate email errors from the API', as
   );
   await interact.click(submit);
   expect(await screen.findByRole('alert')).toHaveTextContent('Email in use');
+  expect(screen.getByLabelText('Email address')).toHaveAccessibleDescription('Email in use');
+  const registration = fetchMock.mock.calls.find(([url]) => url === '/api/auth/register');
+  const body = JSON.parse(String(registration?.[1]?.body));
+  expect(body).toMatchObject({ firstName: reader.name, lastName: 'O’Neill' });
+  expect(body).not.toHaveProperty('name');
 });
 
 it('restores a protected route after signing in and refreshes the account controls', async () => {
   const { interact, router } = openPage('/books/new');
   await interact.type(await screen.findByLabelText('Email address'), reader.email);
+  expect(screen.queryByLabelText('First name')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Last name (optional)')).not.toBeInTheDocument();
   await interact.type(screen.getByLabelText('Password'), 'example-password');
   fetchMock.mockResolvedValueOnce(Response.json({ user: reader }));
   await interact.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -630,14 +657,18 @@ it('restores a protected route after signing in and refreshes the account contro
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
-it('opens the welcome questions once after registration and lets readers skip both without saving', async () => {
+it('registers with a first name alone and lets readers skip both welcome questions', async () => {
   const { interact, router } = openPage('/register');
-  await interact.type(await screen.findByLabelText('Name'), reader.name);
+  await interact.type(await screen.findByLabelText('First name'), reader.name);
   await interact.type(screen.getByLabelText('Email address'), reader.email);
   await interact.type(screen.getByLabelText('Password'), 'example-password');
   fetchMock.mockResolvedValueOnce(Response.json({ user: reader }, { status: 201 }));
   await interact.click(screen.getByRole('button', { name: 'Create account' }));
   const first = await screen.findByRole('dialog', { name: 'What do you like to read?' });
+  const registration = fetchMock.mock.calls.find(([url]) => url === '/api/auth/register');
+  const body = JSON.parse(String(registration?.[1]?.body));
+  expect(body.firstName).toBe(reader.name);
+  expect(body).not.toHaveProperty('lastName');
   await interact.click(await within(first).findByRole('button', { name: 'Fiction' }));
   await interact.click(within(first).getByRole('button', { name: 'Skip' }));
   const second = await screen.findByRole('dialog', { name: 'Any books you love?' });
@@ -649,7 +680,7 @@ it('opens the welcome questions once after registration and lets readers skip bo
     expect(screen.getByRole('heading', { name: 'Recommended for you' })).toHaveFocus(),
   );
   expect(router.state.location.state).toBeNull();
-  await interact.click(screen.getByRole('link', { name: 'Explore the library' }));
+  await interact.click(screen.getByRole('link', { name: 'Library' }));
   await interact.click(screen.getByRole('link', { name: 'Shelf home' }));
   await screen.findByRole('heading', { name: 'Recommended for you' });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -668,7 +699,7 @@ it('keeps the original genres when saving fails and the reader skips ahead', asy
   await interact.click(dialog.getByRole('button', { name: 'Continue' }));
   expect(await dialog.findByRole('alert')).toHaveTextContent('couldn’t save your genres');
   await interact.click(dialog.getByRole('button', { name: 'Skip' }));
-  expect(await screen.findByRole('searchbox')).toBeVisible();
+  expect(await within(await screen.findByRole('dialog')).findByRole('searchbox')).toBeVisible();
   expect(fetchMock).toHaveBeenCalledWith(
     '/api/books?genres=fiction&sort=rating&limit=12',
     expect.anything(),
