@@ -4,13 +4,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
-import type { Book, Review, User } from '@book-library/shared';
+import type { Book, ManagedUser, Review, ShelfStatus, User } from '@book-library/shared';
 import { routes } from '../src/App';
 import { createQueryClient } from '../src/api';
 import { bookFixture } from './bookFixture';
 
 const reader: User = { id: 'user1', name: 'June', email: 'june@example.com', role: 'USER' };
 const volunteer: User = { id: 'user2', name: 'Lee', email: 'lee@example.com', role: 'VOLUNTEER' };
+const admin: User = { id: 'user3', name: 'Kai', email: 'kai@example.com', role: 'ADMIN' };
 const fiction = {
   id: '0766e5ee-deb7-4d30-a811-fbbc3a32b519',
   name: 'Fiction',
@@ -29,6 +30,7 @@ const book: Book = {
   createdBy: reader,
 };
 const page = { items: [book], total: 1, nextCursor: null };
+const otherBook: Book = { ...book, id: 'second-book', title: 'Silas Marner' };
 const review: Review = {
   id: 'review-1',
   author: reader,
@@ -81,6 +83,11 @@ beforeEach(() => {
         return Response.json({ items: book.authors });
       case '/api/books':
         return Response.json(page);
+      case '/api/recommendations':
+        return Response.json({ personalised: false, items: [] });
+      case `/api/books/${book.id}/related`:
+      case '/api/books/similar':
+        return Response.json({ items: [] });
       case `/api/books/${book.id}`:
         return Response.json(book);
       default:
@@ -94,8 +101,140 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('combines search and genre filters and restores them after viewing a book', async () => {
+it('shows the homepage immediately and reuses the first page when entering the library', async () => {
   const { interact, router } = openPage('/');
+  expect(screen.getByRole('heading', { level: 1, name: 'A home for every reader.' })).toBeVisible();
+  expect(await screen.findByRole('link', { name: /Middlemarch/ })).toBeVisible();
+  await interact.click(screen.getByRole('link', { name: 'Explore the library' }));
+  expect(router.state.location.pathname).toBe('/library');
+  expect(screen.getByRole('searchbox')).toBeVisible();
+  expect(fetchMock.mock.calls.filter(([url]) => url === '/api/books')).toHaveLength(1);
+  await interact.click(screen.getByRole('link', { name: 'Shelf home' }));
+  expect(screen.getByRole('heading', { name: 'Browse by genre' })).toBeVisible();
+});
+
+it('shows discovery picks once and keeps the route home through related books', async () => {
+  fetchMock.mockImplementation(async (url) => {
+    switch (url) {
+      case '/api/recommendations':
+        return Response.json({ personalised: false, items: [book] });
+      case '/api/books':
+        return Response.json({ ...page, items: [book, otherBook], total: 2 });
+      case `/api/books/${book.id}`:
+        return Response.json(book);
+      case `/api/books/${book.id}/related`:
+        return Response.json({ items: [otherBook] });
+      case `/api/books/${otherBook.id}`:
+        return Response.json(otherBook);
+      case `/api/books/${otherBook.id}/related`:
+        return Response.json({ items: [] });
+      default:
+        throw new Error(`Unexpected request to ${url}`);
+    }
+  });
+  const { interact, router } = openPage('/');
+  const picks = await screen.findByRole('region', { name: 'Discover something new' });
+  await screen.findByRole('link', { name: /Silas Marner/ });
+  expect(screen.getAllByRole('link', { name: /Middlemarch/ })).toHaveLength(1);
+  expect(within(picks).queryByRole('combobox')).not.toBeInTheDocument();
+  await interact.click(within(picks).getByRole('link'));
+  const related = await screen.findByRole('region', { name: 'You might also like' });
+  await interact.click(within(related).getByRole('link', { name: /Silas Marner/ }));
+  expect(await screen.findByRole('heading', { name: 'Silas Marner', level: 1 })).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'You might also like' })).not.toBeInTheDocument();
+  await interact.click(screen.getByRole('link', { name: 'Back to home' }));
+  expect(router.state.location.pathname).toBe('/');
+});
+
+it('refreshes personal picks after shelving a book and forgets them on sign-out', async () => {
+  let shelved = false;
+  let signedIn = true;
+  fetchMock.mockImplementation(async (url) => {
+    if (url === '/api/books') return Response.json(page);
+    if (url === '/api/recommendations') {
+      if (!signedIn) return Response.json({ personalised: false, items: [book] });
+      return Response.json({ personalised: shelved, items: [shelved ? book : otherBook] });
+    }
+    if (url === `/api/books/${otherBook.id}/shelf`) {
+      shelved = true;
+      return Response.json({ shelf: 'READING' });
+    }
+    if (url === '/api/auth/logout') {
+      signedIn = false;
+      return new Response(null, { status: 204 });
+    }
+    throw new Error(`Unexpected request to ${url}`);
+  });
+  const { interact } = openPage('/', reader);
+  const initial = await screen.findByRole('region', { name: 'Discover something new' });
+  await interact.selectOptions(within(initial).getByRole('combobox'), 'READING');
+  const personal = await screen.findByRole('region', { name: 'Recommended for you' });
+  expect(within(personal).getByRole('link', { name: /Middlemarch/ })).toBeVisible();
+  expect(screen.queryByRole('link', { name: /Silas Marner/ })).not.toBeInTheDocument();
+  await interact.click(screen.getByRole('button', { name: 'Account menu' }));
+  await interact.click(screen.getByRole('button', { name: 'Sign out' }));
+  const guest = await screen.findByRole('region', { name: 'Discover something new' });
+  expect(within(guest).queryByRole('combobox')).not.toBeInTheDocument();
+  expect(screen.queryByText('Recommended for you')).not.toBeInTheDocument();
+});
+
+it('keeps the catalog and book usable if recommendations fail', async () => {
+  fetchMock.mockImplementation(async (url) => {
+    if (url === '/api/books') return Response.json(page);
+    if (url === `/api/books/${book.id}`) return Response.json(book);
+    return new Response(null, { status: 503 });
+  });
+  const { interact } = openPage('/');
+  await interact.click(await screen.findByRole('link', { name: /Middlemarch/ }));
+  expect(await screen.findByRole('heading', { level: 1, name: book.title })).toBeVisible();
+  expect(fetchMock).toHaveBeenCalledWith(`/api/books/${book.id}/related`, expect.anything());
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.queryByText('You might also like')).not.toBeInTheDocument();
+});
+
+it('lets readers browse featured genres and expand the rest of the catalog', async () => {
+  const { interact, router } = openPage('/');
+  expect(screen.getByRole('link', { name: 'Science Fiction' })).toHaveAttribute(
+    'href',
+    '/library?genres=science-fiction',
+  );
+  expect(screen.queryByRole('link', { name: 'History' })).not.toBeInTheDocument();
+  await interact.click(screen.getByRole('button', { name: 'All genres', expanded: false }));
+  await interact.click(await screen.findByRole('link', { name: 'History' }));
+  expect(router.state.location.pathname).toBe('/library');
+  expect(router.state.location.search).toBe('?genres=history');
+  expect(await screen.findByRole('button', { name: 'Remove History' })).toBeVisible();
+});
+
+it('opens a surprise book from the catalog and takes the reader back home', async () => {
+  const { interact, router } = openPage('/');
+  await screen.findByRole('link', { name: /Middlemarch/ });
+  await interact.click(screen.getByRole('button', { name: 'Surprise me' }));
+  expect(router.state.location.pathname).toBe(`/books/${book.id}`);
+  await interact.click(await screen.findByRole('link', { name: 'Back to home' }));
+  expect(router.state.location.pathname).toBe('/');
+});
+
+it('keeps navigation available when there are no recent books', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ items: [], total: 0, nextCursor: null }));
+  openPage('/');
+  expect(await screen.findByText(/waiting for its first book/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Surprise me' })).toBeDisabled();
+  expect(screen.getByRole('link', { name: 'Suggest a title' })).toHaveAttribute(
+    'href',
+    '/books/new',
+  );
+});
+
+it('preserves filters in shared library links from before the homepage', async () => {
+  const { router } = openPage('/?q=middle&genres=fiction&sort=title');
+  expect(await screen.findByRole('searchbox')).toHaveValue('middle');
+  expect(router.state.location.pathname).toBe('/library');
+  expect(router.state.location.search).toBe('?q=middle&genres=fiction&sort=title');
+});
+
+it('combines search and genre filters and restores them after viewing a book', async () => {
+  const { interact, router } = openPage('/library');
   expect(screen.queryByRole('link', { name: 'Favourites' })).not.toBeInTheDocument();
   await interact.type(screen.getByRole('searchbox'), 'midd{Enter}');
   await interact.click(screen.getByRole('button', { name: 'Filters' }));
@@ -117,6 +256,145 @@ it('asks a guest to sign in before requesting private favourites', async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+it('keeps shelf data private, even through direct links', async () => {
+  const { router } = openPage('/shelves?shelf=reading');
+  await screen.findByLabelText('Email address');
+  expect(router.state.location.state).toEqual({ returnTo: '/shelves?shelf=reading' });
+  expect(screen.queryByRole('link', { name: 'My shelves' })).not.toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('moves a book between private shelves, refreshes counts and removes it independently of favourites', async () => {
+  let shelf: ShelfStatus | null = 'WANT_TO_READ';
+  const endpoint = `/api/books/${book.id}/shelf`;
+  fetchMock.mockImplementation(async (url, init) => {
+    if (url === endpoint) {
+      shelf = init?.method === 'DELETE' ? null : JSON.parse(String(init?.body)).shelf;
+      return Response.json({ shelf });
+    }
+    if (url === '/api/shelves') {
+      return Response.json({
+        wantToRead: Number(shelf === 'WANT_TO_READ'),
+        reading: Number(shelf === 'READING'),
+        read: Number(shelf === 'READ'),
+        total: Number(!!shelf),
+      });
+    }
+    const current = new URL(String(url), 'http://localhost').searchParams.get('shelf');
+    const matches =
+      shelf && (current === 'any' || current === shelf.toLowerCase().replaceAll('_', '-'));
+    const items = matches ? [{ ...book, isFavourite: true, myShelf: shelf }] : [];
+    return Response.json({ items, total: items.length, nextCursor: null });
+  });
+  const { interact } = openPage('/shelves?shelf=want-to-read', reader);
+  const picker = () => screen.findByRole('combobox', { name: 'Reading shelf for Middlemarch' });
+  await interact.selectOptions(await picker(), 'READING');
+  expect(await screen.findByText('No books on this shelf yet')).toBeVisible();
+  expect(fetchMock).toHaveBeenCalledWith(
+    endpoint,
+    expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ shelf: 'READING' }),
+    }),
+  );
+  await interact.click(await screen.findByRole('link', { name: 'Reading 1' }));
+  expect(await picker()).toHaveValue('READING');
+  expect(screen.getByRole('button', { name: 'Favourite Middlemarch' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await interact.selectOptions(await picker(), '');
+  await screen.findByRole('link', { name: 'All books 0' });
+  expect(fetchMock).toHaveBeenCalledWith(endpoint, expect.objectContaining({ method: 'DELETE' }));
+  expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/favourite'))).toBe(false);
+});
+
+it('retains the original reading status after a failed shelf update', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ ...book, myShelf: 'READ' }));
+  const { interact } = openPage(`/books/${book.id}`, reader);
+  const shelf = await screen.findByRole('combobox', { name: 'Reading shelf for Middlemarch' });
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await interact.selectOptions(shelf, 'READING');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t update your shelf');
+  expect(shelf).toHaveValue('READ');
+  expect(shelf).toBeEnabled();
+});
+
+it.each([reader, volunteer])(
+  'does not request account details for a $role visiting People',
+  async (user) => {
+    openPage('/people', user);
+    expect(await screen.findByText('Only administrators can manage people.')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'People' })).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  },
+);
+
+it('lets admins search, confirm promotions and demotions, and never edit another administrator', async () => {
+  const person: ManagedUser = { ...reader, createdAt: book.createdAt, canChangeRole: true };
+  const manager: ManagedUser = { ...admin, createdAt: book.createdAt, canChangeRole: false };
+  const rolePath = `/api/users/${person.id}/role`;
+  fetchMock.mockImplementation(async (url, init) => {
+    if (url === rolePath) {
+      person.role = JSON.parse(String(init?.body)).role;
+      return Response.json(person);
+    }
+    const items = url === '/api/users' ? [person, manager] : [person];
+    return Response.json({ items, total: items.length, nextCursor: null });
+  });
+  const { interact } = openPage('/people', admin);
+  await screen.findByText('Administrator');
+  expect(screen.getAllByRole('combobox')).toHaveLength(1);
+  await interact.type(screen.getByRole('searchbox'), reader.email);
+  await screen.findByText('1 person');
+  expect(fetchMock).toHaveBeenCalledWith('/api/users?q=june%40example.com', expect.anything());
+  const select = screen.getByRole('combobox', { name: /Role for June/ });
+  for (const role of ['VOLUNTEER', 'USER']) {
+    const original = person.role;
+    await interact.selectOptions(select, role);
+    const confirm = within(screen.getByRole('dialog'));
+    expect(person.role).toBe(original);
+    await interact.click(confirm.getByRole('button', { name: 'Change role' }));
+    await waitFor(() => expect(select).toHaveValue(role));
+    expect(fetchMock).toHaveBeenCalledWith(
+      rolePath,
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ role }),
+      }),
+    );
+  }
+});
+
+it('shows similar titles after typing settles and keeps the draft when shelving an existing book', async () => {
+  const { interact } = openPage('/books/new', reader);
+  const title = await screen.findByLabelText('Title');
+  await screen.findByLabelText('Fiction');
+  const url = '/api/books/similar?title=Middle+March';
+  let saved = false;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (String(input).endsWith('/shelf')) {
+      saved = true;
+      return Response.json({ shelf: 'READ' });
+    }
+    if (input === '/api/genres') return Response.json({ items: [fiction] });
+    if (input !== url || init?.method) throw new Error('Unexpected book operation');
+    return Response.json({ items: [{ ...book, myShelf: saved ? 'READ' : null }] });
+  });
+  fireEvent.change(title, { target: { value: 'M' } });
+  fireEvent.change(title, { target: { value: ' Middle March ' } });
+  expect(fetchMock).not.toHaveBeenCalledWith(url, expect.anything());
+  const hint = await screen.findByRole('region', { name: 'Is it one of these?' });
+  expect(within(hint).getByRole('link')).toHaveAttribute('href', `/books/${book.id}`);
+  await interact.selectOptions(within(hint).getByRole('combobox'), 'READ');
+  await waitFor(() => expect(within(hint).getByRole('combobox')).toBeEnabled());
+  expect(saved).toBe(true);
+  expect(title).toHaveValue(' Middle March ');
+  expect(screen.getByRole('button', { name: 'Suggest a book' })).toBeEnabled();
+  await interact.clear(title);
+  expect(hint).not.toBeInTheDocument();
+});
+
 it('saves a book from the catalog and removes it from the favourites list on the detail page', async () => {
   let saved = false;
   const endpoint = `/api/books/${book.id}/favourite`;
@@ -127,10 +405,11 @@ it('saves a book from the catalog and removes it from the favourites list on the
     }
     const item = { ...book, isFavourite: saved };
     if (url === `/api/books/${book.id}`) return Response.json(item);
+    if (url === `/api/books/${book.id}/related`) return Response.json({ items: [] });
     const items = url === '/api/books?favourites=true' && !saved ? [] : [item];
     return Response.json({ items, total: items.length, nextCursor: null });
   });
-  const { interact } = openPage('/', reader);
+  const { interact } = openPage('/library', reader);
   const toggle = (pressed: boolean) =>
     screen.findByRole('button', { name: 'Favourite Middlemarch', pressed });
   await interact.click(await toggle(false));
@@ -150,7 +429,7 @@ it('saves a book from the catalog and removes it from the favourites list on the
 });
 
 it('keeps the original favourite state if a save fails', async () => {
-  const { interact } = openPage('/', reader);
+  const { interact } = openPage('/library', reader);
   const toggle = await screen.findByRole('button', { name: 'Favourite Middlemarch' });
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
   await interact.click(toggle);
@@ -165,7 +444,7 @@ it('passes an opaque cursor unchanged and starts a new page when the sort change
   fetchMock.mockResolvedValueOnce(
     Response.json({ ...page, items: [{ ...book, id: 'different' }], total: 2 }),
   );
-  const { interact } = openPage('/?q=middle');
+  const { interact } = openPage('/library?q=middle');
   await interact.click(await screen.findByRole('button', { name: /Load more/ }));
   const next = new URL(String(fetchMock.mock.calls[1]?.[0]), 'http://localhost');
   expect(next.searchParams.get('cursor')).toBe(cursor);
@@ -204,6 +483,16 @@ it('restores a protected route after signing in and refreshes the account contro
 });
 
 it('requires a title, author and genre, accepts a new author and preserves a blank year as null', async () => {
+  // A debounced similarity lookup may finish on either side of the submit.
+  fetchMock.mockImplementation(async (url, init) => {
+    if (url === '/api/genres') return Response.json({ items: [fiction] });
+    if (String(url).startsWith('/api/authors?')) return Response.json({ items: [] });
+    if (String(url).startsWith('/api/books/similar?')) return new Response(null, { status: 503 });
+    if (url === '/api/books' && init?.method === 'POST') {
+      return Response.json({ ...book, title: 'Half Moon', status: 'PENDING' }, { status: 201 });
+    }
+    throw new Error(`Unexpected request to ${url}`);
+  });
   const { interact } = openPage('/books/new', reader);
   const submit = await screen.findByRole('button', { name: 'Suggest a book' });
   await screen.findByLabelText('Fiction');
@@ -214,12 +503,13 @@ it('requires a title, author and genre, accepts a new author and preserves a bla
   await interact.type(screen.getByLabelText('Title'), 'Half Moon');
   await interact.type(screen.getByRole('combobox', { name: 'Authors' }), 'Mary  Read{Enter}');
   await interact.click(screen.getByLabelText('Fiction'));
-  fetchMock.mockResolvedValueOnce(
-    Response.json({ ...book, title: 'Half Moon', status: 'PENDING' }, { status: 201 }),
+  await waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith('/api/books/similar?title=Half+Moon', expect.anything()),
   );
   await interact.click(submit);
   expect(await screen.findByRole('heading', { name: 'Half Moon' })).toBeVisible();
   expect(screen.getByText('Submitted for review')).toBeVisible();
+  expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/related'))).toBe(false);
   expect(screen.queryByRole('button', { name: 'Write a review' })).not.toBeInTheDocument();
   const post = fetchMock.mock.calls.find(
     ([url, init]) => url === '/api/books' && init?.method === 'POST',
@@ -378,7 +668,7 @@ it('shows the book title while the cover loads and if it fails', async () => {
   fetchMock.mockResolvedValueOnce(
     Response.json({ ...page, items: [{ ...book, coverUrl: 'https://example.org/cover.jpg' }] }),
   );
-  openPage('/');
+  openPage('/library');
   const card = await screen.findByRole('link', { name: /Middlemarch/ });
   const cover = card.querySelector('.cover')!;
   const image = cover.querySelector('img')!;
@@ -396,7 +686,7 @@ it('can sort the catalog by rating without a separate request for each book', as
       items: [{ ...book, averageRating: 4.5, reviewCount: 2 }],
     }),
   );
-  const { interact, router } = openPage('/');
+  const { interact, router } = openPage('/library');
   expect(await screen.findByText('4.5')).toBeVisible();
   expect(screen.getByText('(2 reviews)')).toBeVisible();
   expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -407,16 +697,18 @@ it('can sort the catalog by rating without a separate request for each book', as
 
 it('lets guests read replies and page through reviews without showing write controls', async () => {
   const cursor = 'next/page+=';
-  fetchMock
-    .mockResolvedValueOnce(Response.json({ ...book, averageRating: 4, reviewCount: 2 }))
-    .mockResolvedValueOnce(Response.json({ items: [review], nextCursor: cursor, total: 2 }))
-    .mockResolvedValueOnce(
-      Response.json({
-        items: [{ ...review, id: 'review-2', body: 'Worth a reread', replies: [] }],
-        nextCursor: null,
-        total: 2,
-      }),
-    );
+  fetchMock.mockImplementation(async (url) => {
+    if (url === `/api/books/${book.id}`)
+      return Response.json({ ...book, averageRating: 4, reviewCount: 2 });
+    if (String(url).endsWith('/related')) return Response.json({ items: [] });
+    if (String(url).endsWith('/reviews'))
+      return Response.json({ items: [review], nextCursor: cursor, total: 2 });
+    return Response.json({
+      items: [{ ...review, id: 'review-2', body: 'Worth a reread', replies: [] }],
+      nextCursor: null,
+      total: 2,
+    });
+  });
   const { interact } = openPage(`/books/${book.id}`);
   expect(await screen.findByText('Especially Dorothea')).toBeVisible();
   expect(screen.getByRole('link', { name: 'Sign in to review' })).toBeVisible();
@@ -433,9 +725,12 @@ it('lets guests read replies and page through reviews without showing write cont
 it('prefills an existing review, sends a numeric rating and honours reply permissions', async () => {
   const mine = { ...review, permissions: { canDelete: true } };
   const rated = { ...book, myReview: mine, averageRating: 4, reviewCount: 1 };
-  fetchMock
-    .mockResolvedValueOnce(Response.json(rated))
-    .mockResolvedValueOnce(Response.json({ items: [mine], nextCursor: null, total: 1 }));
+  fetchMock.mockImplementation(async (url) => {
+    if (String(url).endsWith('/related')) return Response.json({ items: [] });
+    if (String(url).endsWith('/reviews'))
+      return Response.json({ items: [mine], nextCursor: null, total: 1 });
+    return Response.json(rated);
+  });
   const { interact } = openPage(`/books/${book.id}`, reader);
   await screen.findByText('Especially Dorothea');
   expect(screen.getByRole('button', { name: 'Delete review' })).toBeVisible();
@@ -447,6 +742,7 @@ it('prefills an existing review, sends a numeric rating and honours reply permis
   const revised = { ...mine, rating: 5 };
   fetchMock.mockImplementation(async (url, options) => {
     if (options?.method === 'PUT') return Response.json(revised);
+    if (String(url).endsWith('/related')) return Response.json({ items: [] });
     if (String(url).endsWith('/reviews'))
       return Response.json({ items: [revised], nextCursor: null, total: 1 });
     return Response.json({ ...rated, averageRating: 5, myReview: revised });
@@ -465,7 +761,7 @@ it('requires a star selection and keeps the draft if the review request fails', 
   const submit = screen.getByRole('button', { name: 'Post review' });
   await interact.click(submit);
   expect(await screen.findByRole('alert')).toHaveTextContent('Choose a rating');
-  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
   await interact.click(screen.getByRole('radio', { name: '4 stars' }));
   await interact.type(screen.getByRole('textbox'), 'Good read');
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));

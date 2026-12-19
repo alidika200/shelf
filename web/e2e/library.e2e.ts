@@ -3,9 +3,33 @@ import { env } from 'node:process';
 import { expect, test, type Page } from '@playwright/test';
 import { LIMITS } from '@book-library/shared';
 
+test('a guest can follow a recommendation to related books and back home', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const picks = page.getByRole('region', { name: 'Discover something new' });
+  const recent = page.getByRole('region', { name: 'Recently added' });
+  await expect(picks.getByRole('link').first()).toBeVisible();
+  await expect(recent.getByRole('listitem').first()).toBeVisible();
+  const links = await page
+    .locator('a.book-card')
+    .evaluateAll((cards) => cards.map((card) => card.getAttribute('href')));
+  expect(new Set(links).size).toBe(links.length);
+  await picks.getByRole('link').first().click();
+  const related = page.getByRole('region', { name: 'You might also like' });
+  const next = related.getByRole('link').first();
+  await expect(next).toBeVisible();
+  const nextTitle = await next.getByRole('heading').innerText();
+  await next.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(nextTitle);
+  await page.getByRole('link', { name: 'Back to home' }).click();
+  await expect(picks).toBeVisible();
+});
+
 test('a guest can page through the catalog and filter on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: 'Browse by genre' })).toBeVisible();
+  await page.getByRole('link', { name: 'Explore the library' }).click();
+  await expect(page).toHaveURL(/\/library$/);
   const books = page.getByRole('listitem');
   await expect(books).toHaveCount(LIMITS.pageSize.default);
   // Nearing the end of the list loads the next page without a click.
@@ -52,7 +76,7 @@ async function exerciseReviewThread(page: Page) {
   await expect(page.getByText('Especially the ending.')).toHaveCount(0);
   await button('Delete review').click();
   await dialog.getByRole('button', { name: 'Delete review' }).click();
-  await expect(page.getByText('No reviews yet')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'No reviews yet', exact: true })).toBeVisible();
 }
 
 function credentials(account: 'DEMO' | 'VOLUNTEER' | 'ADMIN') {
@@ -79,6 +103,20 @@ async function signOut(page: Page) {
   await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 }
 
+test('an administrator can find someone and cancel a proposed role change', async ({ page }) => {
+  const demo = credentials('DEMO');
+  await signIn(page, 'ADMIN');
+  await page.getByRole('link', { name: 'People', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(demo.email);
+  await expect(page.getByRole('status')).toHaveText('1 person');
+  const role = page.getByRole('combobox', { name: /Role for/ });
+  await expect(role).toHaveValue('USER');
+  await role.selectOption('VOLUNTEER');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(role).toHaveValue('USER');
+  await signOut(page);
+});
+
 test('a reader corrects a suggestion, a volunteer approves it and an admin manages it', async ({
   page,
   browser,
@@ -94,8 +132,16 @@ test('a reader corrects a suggestion, a volunteer approves it and an admin manag
 
   await signIn(page, 'DEMO');
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(link('People')).toHaveCount(0);
   await link('Suggest a book').click();
+  await page.getByLabel('Title', { exact: true }).fill('Moby Dick');
+  const matches = page.getByRole('region', { name: 'Is it one of these?' });
+  await expect(matches.getByRole('link', { name: /Moby Dick/ })).toBeVisible();
+  await expect(
+    matches.getByRole('combobox', { name: 'Reading shelf for Moby Dick', exact: true }),
+  ).toBeVisible();
   await page.getByLabel('Title', { exact: true }).fill(title);
+  await expect(matches).toHaveCount(0);
   const authors = page.getByRole('combobox', { name: 'Authors' });
   await authors.fill('Herman Melville');
   await authors.press('Enter');
@@ -147,6 +193,31 @@ test('a reader corrects a suggestion, a volunteer approves it and an admin manag
     await expect(button('Write a review')).toBeVisible();
     await expect(link('Edit book')).toHaveCount(0);
     await expect(button('Delete')).toHaveCount(0);
+    await test.step('move a book between private shelves and take it off', async () => {
+      const shelf = page.getByRole('combobox', { name: `Reading shelf for ${title}` });
+      const counts = await (await page.request.get('/api/shelves')).json();
+      await shelf.selectOption('WANT_TO_READ');
+      await expect(shelf).toBeEnabled();
+      await link('My shelves').click();
+      const tabs = page.getByRole('navigation', { name: 'Reading shelves' });
+      const planned = tabs.getByRole('link', { name: /Want to read/ });
+      await expect(planned).toContainText(String(counts.wantToRead + 1));
+      await planned.click();
+      await expect(shelf).toHaveValue('WANT_TO_READ');
+      await shelf.selectOption('READING');
+      await expect(shelf).toHaveCount(0);
+      await tabs.getByRole('link', { name: /Reading/ }).click();
+      await expect(shelf).toHaveValue('READING');
+      await page.getByRole('heading', { name: title, exact: true }).click();
+      await shelf.selectOption('READ');
+      await expect(shelf).toBeEnabled();
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(shelf).toHaveValue('READ');
+      await shelf.selectOption('');
+      await expect(shelf).toBeEnabled();
+      await expect(shelf).toHaveValue('');
+      expect(await (await page.request.get('/api/shelves')).json()).toEqual(counts);
+    });
     await test.step('review, reply, revise and remove the thread', () =>
       exerciseReviewThread(page));
     const favourite = button(`Favourite ${title}`);
