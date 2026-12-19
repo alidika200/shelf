@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, LogOut, Plus, UserRound } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api, changeSession, genres, session } from '../api';
+import { Guide } from '../guide/Guide';
 import { Loading, Problem } from './Feedback';
 
 const roleLabels = { ADMIN: 'Administrator', VOLUNTEER: 'Volunteer', USER: 'Reader' };
@@ -144,6 +145,7 @@ export function Header() {
           )}
         </nav>
         <div className="account">
+          <Guide role={user?.role ?? null} />
           {user ? (
             <>
               <Link className="button primary" to="/books/new">
