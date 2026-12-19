@@ -11,10 +11,11 @@ Shelf is a shared book library built with React, Node and PostgreSQL. A fresh in
 - Browse a library of books with covers, authors, genres, publication year and description.
 - Search by title, author or description. Results are ranked, and the last word you type matches as a prefix, so `harr` finds "Harry Potter".
 - Filter by genre, author and year range, and sort by relevance, newest, title, year or rating.
-- Create an account and sign in.
+- Create an account and sign in. Signed-in readers get a home page of their own, with the books they are reading, search and recommendations.
 - Suggest a book that is missing from the library. Volunteers and administrators approve or reject suggestions, and only approved books appear in the public catalogue.
 - Keep track of your reading in **My books**: Want to read, Reading, Read and Favourites. Group books in your own private **collections**.
 - Check similar titles while suggesting a book. Add a match to My books without losing the draft. Follow your suggestions, and any feedback on them, in **My suggestions**.
+- Find a copy of a book through an Amazon or WorldCat search.
 - Discover recommendations on Home and related titles on each approved book page. Choose favourite genres when you join, or skip it. Recommendations learn from those genres and from the books you favourite, read or rate highly, and each one says why it was picked.
 - Rate a book from one to five stars with an optional written review, and reply to other people's reviews. Books show their average rating and can be sorted by it.
 - Manage who is a volunteer, as an administrator.
