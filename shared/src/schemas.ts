@@ -140,6 +140,11 @@ export const bookListQuerySchema = z.strictObject({
     .enum(['true', 'false'])
     .transform((value) => value === 'true')
     .optional(),
+  /** Only books the signed-in user has favourited. */
+  favourites: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
   sort: z.enum(BOOK_SORTS).optional(),
   limit: z.coerce
     .number()
@@ -178,6 +183,7 @@ export interface BookListParams {
   yearFrom?: number;
   yearTo?: number;
   mine?: boolean;
+  favourites?: boolean;
   sort?: BookSort;
   limit?: number;
   cursor?: string;

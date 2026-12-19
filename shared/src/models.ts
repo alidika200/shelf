@@ -49,6 +49,8 @@ export interface Book {
   updatedAt: string;
   /** Computed for the viewer making the request. */
   permissions: BookPermissions;
+  /** Whether the signed-in viewer has favourited this book. Always false for guests. */
+  isFavourite: boolean;
 }
 
 export interface Page<T> {
@@ -66,6 +68,11 @@ export interface ListResponse<T> {
 /** Body of register and login responses, and of `GET /api/auth/me`. */
 export interface SessionResponse {
   user: User | null;
+}
+
+/** Body of `PUT` and `DELETE /api/books/:id/favourite`. */
+export interface FavouriteResponse {
+  isFavourite: boolean;
 }
 
 export interface HealthResponse {

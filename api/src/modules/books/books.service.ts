@@ -1,4 +1,11 @@
-import type { Book, BookListQuery, BookSort, Page, User } from '@book-library/shared';
+import type {
+  Book,
+  BookListQuery,
+  BookSort,
+  FavouriteResponse,
+  Page,
+  User,
+} from '@book-library/shared';
 import type { z } from 'zod';
 import type { bookInputSchema } from '@book-library/shared';
 import { prisma, type TransactionClient } from '../../db.js';
@@ -9,13 +16,24 @@ import { emptyToNull, nameKey, normaliseName, toPrefixTsQuery } from '../../lib/
 
 type ParsedBookInput = z.output<typeof bookInputSchema>;
 
-const bookInclude = {
-  authors: { orderBy: { position: 'asc' }, include: { author: true } },
-  genres: { include: { genre: true } },
-  createdBy: { select: { id: true, name: true } },
-} satisfies Prisma.BookInclude;
+/** A well-formed id that belongs to no user, so a guest matches no favourite rows. */
+const NOBODY = '00000000-0000-0000-0000-000000000000';
 
-type BookRecord = Prisma.BookGetPayload<{ include: typeof bookInclude }>;
+/**
+ * Everything a book response needs, loaded in one query. The favourites
+ * relation is narrowed to the viewer's own row: the question is only "has this
+ * viewer favourited it?", and other users' favourites are never loaded.
+ */
+function bookInclude(viewer: User | undefined) {
+  return {
+    authors: { orderBy: { position: 'asc' }, include: { author: true } },
+    genres: { include: { genre: true } },
+    createdBy: { select: { id: true, name: true } },
+    favourites: { where: { userId: viewer?.id ?? NOBODY }, select: { userId: true } },
+  } satisfies Prisma.BookInclude;
+}
+
+type BookRecord = Prisma.BookGetPayload<{ include: ReturnType<typeof bookInclude> }>;
 
 /**
  * The one place the edit/delete rule is written: admins manage every book,
@@ -43,6 +61,7 @@ function toBook(record: BookRecord, viewer: User | undefined): Book {
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
     permissions: { canEdit: canManage, canDelete: canManage },
+    isFavourite: record.favourites.length > 0,
   };
 }
 
@@ -82,7 +101,8 @@ export async function listBooks(
   query: BookListQuery,
   viewer: User | undefined,
 ): Promise<Page<Book>> {
-  if (query.mine && !viewer) throw unauthenticated();
+  // Both filters are about "me", so they mean nothing for a guest.
+  if ((query.mine || query.favourites) && !viewer) throw unauthenticated();
 
   const offset = decodeCursor(query.cursor);
   const prefixQuery = query.q ? toPrefixTsQuery(query.q) : null;
@@ -113,6 +133,12 @@ export async function listBooks(
     conditions.push(Prisma.sql`b.created_by_id = ${viewer.id}::uuid`);
   }
 
+  if (query.favourites && viewer) {
+    conditions.push(Prisma.sql`EXISTS (
+      SELECT 1 FROM favourites f
+      WHERE f.book_id = b.id AND f.user_id = ${viewer.id}::uuid)`);
+  }
+
   const where = conditions.length
     ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
     : Prisma.empty;
@@ -131,7 +157,7 @@ export async function listBooks(
   const pageIds = rows.slice(0, query.limit).map((row) => row.id);
   const records = await prisma.book.findMany({
     where: { id: { in: pageIds } },
-    include: bookInclude,
+    include: bookInclude(viewer),
   });
   // `IN (...)` returns rows in no particular order; restore the ranked order.
   const byId = new Map(records.map((record) => [record.id, record]));
@@ -148,7 +174,7 @@ export async function listBooks(
 }
 
 export async function getBook(id: string, viewer: User | undefined): Promise<Book> {
-  const record = await prisma.book.findUnique({ where: { id }, include: bookInclude });
+  const record = await prisma.book.findUnique({ where: { id }, include: bookInclude(viewer) });
   if (!record) throw notFound('Book');
   return toBook(record, viewer);
 }
@@ -233,7 +259,7 @@ export async function createBook(input: ParsedBookInput, viewer: User): Promise<
         authors: { create: authorLinks },
         genres: { create: genreLinks },
       },
-      include: bookInclude,
+      include: bookInclude(viewer),
     });
   });
   return toBook(record, viewer);
@@ -260,7 +286,7 @@ export async function updateBook(id: string, input: ParsedBookInput, viewer: Use
         authors: { deleteMany: {}, create: authorLinks },
         genres: { deleteMany: {}, create: genreLinks },
       },
-      include: bookInclude,
+      include: bookInclude(viewer),
     });
   });
   return toBook(record, viewer);
@@ -273,4 +299,34 @@ export async function deleteBook(id: string, viewer: User): Promise<void> {
     // this was their last book; they stay available as suggestions.
     await tx.book.delete({ where: { id } });
   });
+}
+
+// ---------------------------------------------------------------------------
+// Favourites
+// ---------------------------------------------------------------------------
+
+/**
+ * Sets whether `viewer` has favourited a book. The caller states the result it
+ * wants rather than asking to toggle, so repeating a request (a double click, a
+ * retry after a timeout) leaves the same state instead of flipping it back.
+ */
+export async function setFavourite(
+  bookId: string,
+  viewer: User,
+  isFavourite: boolean,
+): Promise<FavouriteResponse> {
+  const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true } });
+  if (!book) throw notFound('Book');
+
+  const key = { userId_bookId: { userId: viewer.id, bookId } };
+  if (isFavourite) {
+    await prisma.favourite.upsert({
+      where: key,
+      update: {},
+      create: { userId: viewer.id, bookId },
+    });
+  } else {
+    await prisma.favourite.deleteMany({ where: { userId: viewer.id, bookId } });
+  }
+  return { isFavourite };
 }

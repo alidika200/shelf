@@ -4,7 +4,14 @@ import { z } from 'zod';
 import { notFound, unauthenticated } from '../../lib/errors.js';
 import { parseWith } from '../../lib/validate.js';
 import { requireAuth } from '../../middleware/auth.js';
-import { createBook, deleteBook, getBook, listBooks, updateBook } from './books.service.js';
+import {
+  createBook,
+  deleteBook,
+  getBook,
+  listBooks,
+  setFavourite,
+  updateBook,
+} from './books.service.js';
 
 export const booksRouter = Router();
 
@@ -46,4 +53,14 @@ booksRouter.put('/:id', requireAuth, async (req, res) => {
 booksRouter.delete('/:id', requireAuth, async (req, res) => {
   await deleteBook(bookId(req), viewer(req));
   res.status(204).end();
+});
+
+// PUT and DELETE rather than a single "toggle" POST: each names the state the
+// client wants, so both are safe to repeat.
+booksRouter.put('/:id/favourite', requireAuth, async (req, res) => {
+  res.json(await setFavourite(bookId(req), viewer(req), true));
+});
+
+booksRouter.delete('/:id/favourite', requireAuth, async (req, res) => {
+  res.json(await setFavourite(bookId(req), viewer(req), false));
 });
