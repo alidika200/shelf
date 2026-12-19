@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.collab
+.vscode
+.vercel
+*.log
+*.md
+e2e

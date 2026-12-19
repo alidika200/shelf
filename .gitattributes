@@ -1,0 +1,2 @@
+# Store and check out text files with LF so scripts behave the same on Windows, Docker and CI.
+* text=auto eol=lf
