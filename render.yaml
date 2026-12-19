@@ -1,0 +1,51 @@
+# Render blueprint: the hosted API and its database, defined in the repository
+# so the deployment can be recreated from scratch.
+#
+# In the Render dashboard choose New > Blueprint and select this repository.
+# Render then asks for the values marked `sync: false`.
+#
+# The React app is hosted separately on Vercel, which forwards /api/* to this
+# service, so browsers only ever see the Vercel origin.
+
+databases:
+  - name: book-library-db
+    plan: free # expires 30 days after creation on the free plan
+    region: frankfurt
+    postgresMajorVersion: '17'
+    databaseName: library
+    user: library
+
+services:
+  - type: web
+    name: book-library-api
+    runtime: docker
+    plan: free # sleeps after 15 idle minutes; the first request then takes about a minute
+    region: frankfurt # same region as the database
+    dockerfilePath: ./docker/api.Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: book-library-db
+          property: connectionString
+      # The public URL of the web app, e.g. https://your-app.vercel.app.
+      # State-changing requests naming any other Origin are refused.
+      - key: WEB_ORIGIN
+        sync: false
+      # Reverse proxies between the browser and the API: Vercel, then Render.
+      - key: TRUST_PROXY
+        value: '2'
+      # Loads the starter library on first start; does nothing once books exist.
+      - key: SEED_ON_START
+        value: 'true'
+      # Passwords for the two starter accounts. Entered in the dashboard and
+      # never committed.
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEMO_PASSWORD
+        sync: false
+      # The free instance has a fraction of a CPU; cost 10 keeps login under a
+      # second there. The application default is 12.
+      - key: BCRYPT_COST
+        value: '10'
