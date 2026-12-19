@@ -108,6 +108,14 @@
   color: #33463f;
   font-size: 1.05rem;
 }
+.find-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin-top: 20px;
+  font-size: 0.94rem;
+}
 .credit {
   margin-top: 28px;
   font-size: 0.91rem;
